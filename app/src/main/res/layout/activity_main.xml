@@ -49,7 +49,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="6dp"
-                android:text="DESCONECTADO"
+                android:text="DISCONNECTED"
                 android:textColor="#8B9BB4"
                 android:textSize="10sp"
                 android:textStyle="bold" />
@@ -74,7 +74,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="🔑 VALIDAÇÃO DO TRIPPER POD"
+            android:text="🔑 TRIPPER POD VERIFICATION"
             android:textColor="#00C2D9"
             android:textSize="12sp"
             android:textStyle="bold" />
@@ -83,7 +83,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="Digite os números do código PIN que surgiram no visor da moto:"
+            android:text="Enter the PIN shown on the pod:"
             android:textColor="#E8EDF3"
             android:textSize="13sp" />
 
@@ -117,7 +117,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
                 android:backgroundTint="#00C2D9"
-                android:text="Confirmar PIN"
+                android:text="Confirm PIN"
                 android:textColor="#0A0E17"
                 android:textStyle="bold" />
         </LinearLayout>
@@ -144,7 +144,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="TELEMETRIA DO DISPLAY"
+                    android:text="DISPLAY DATA"
                     android:textColor="#8B9BB4"
                     android:textSize="11sp"
                     android:textStyle="bold"
@@ -175,7 +175,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="10dp"
-                        android:text="▲ SEGUIR EM FRENTE"
+                        android:text="▲ GO STRAIGHT"
                         android:textColor="#E8EDF3"
                         android:textSize="13sp"
                         android:textStyle="bold" />
@@ -196,7 +196,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
-                        android:text="SESSÃO: 0.0 km"
+                        android:text="SESSION: 0.0 km"
                         android:textColor="#00C2D9"
                         android:textSize="11sp"
                         android:textStyle="bold" />
@@ -208,7 +208,7 @@
                     android:layout_height="wrap_content"
                     android:layout_gravity="center_horizontal"
                     android:layout_marginTop="12dp"
-                    android:text="MODO: STANDBY"
+                    android:text="MODE: STANDBY"
                     android:textColor="#8B9BB4"
                     android:textSize="11sp"
                     android:textStyle="bold" />
@@ -231,7 +231,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="VELOCIDADE GPS"
+                            android:text="GPS SPEED"
                             android:textColor="#8B9BB4"
                             android:textSize="10sp"
                             android:textStyle="bold" />
@@ -258,7 +258,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="DISTÂNCIA SESSÃO"
+                            android:text="SESSION DISTANCE"
                             android:textColor="#8B9BB4"
                             android:textSize="10sp"
                             android:textStyle="bold" />
@@ -294,7 +294,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="INTEGRAÇÃO TURN-BY-TURN"
+                    android:text="TURN-BY-TURN"
                     android:textColor="#8B9BB4"
                     android:textSize="11sp"
                     android:textStyle="bold" />
@@ -313,7 +313,7 @@
                         android:id="@+id/tvNotificationStatus"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="Aguardando autorização de notificações..."
+                        android:text="Waiting for notification access..."
                         android:textColor="#F5A623"
                         android:textSize="12sp" />
 
@@ -324,7 +324,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
                         android:backgroundTint="#00C2D9"
-                        android:text="Autorizar Acesso a Notificações"
+                        android:text="Allow notification access"
                         android:textColor="#0A0E17"
                         android:textStyle="bold" />
 
@@ -335,7 +335,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="6dp"
                         android:backgroundTint="#1A273A"
-                        android:text="🔓 Liberar 'Configuração Restrita' (Android 13+)"
+                        android:text="🔓 Unlock 'Restricted setting' (Android 13+)"
                         android:textColor="#E8EDF3"
                         android:visibility="gone" />
 
@@ -346,7 +346,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="6dp"
                         android:backgroundTint="#162232"
-                        android:text="🔄 Reconectar Leitor de Notificações"
+                        android:text="🔄 Reconnect notification reader"
                         android:textColor="#8B9BB4" />
                 </LinearLayout>
 
@@ -362,7 +362,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="PRÓXIMA MANOBRA"
+                        android:text="NEXT TURN"
                         android:textColor="#00C2D9"
                         android:textSize="10sp"
                         android:textStyle="bold" />
@@ -372,7 +372,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
-                        android:text="Nenhuma rota ativa no momento"
+                        android:text="No active route"
                         android:textColor="#E8EDF3"
                         android:textSize="16sp"
                         android:textStyle="bold" />
@@ -393,7 +393,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
-                        android:text="Chegada estimada: --:--"
+                        android:text="Estimated arrival: --:--"
                         android:textColor="#8B9BB4"
                         android:textSize="12sp" />
                 </LinearLayout>
@@ -410,7 +410,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="DIAGNÓSTICO &amp; TESTE"
+                        android:text="CHECK &amp; TEST"
                         android:textColor="#8B9BB4"
                         android:textSize="10sp"
                         android:textStyle="bold" />
@@ -420,7 +420,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="6dp"
-                        android:text="Última notificação: Nenhuma capturada ainda"
+                        android:text="Last notification: none yet"
                         android:textColor="#50607A"
                         android:textSize="11sp" />
 
@@ -431,7 +431,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="10dp"
                         android:backgroundTint="#00C2D9"
-                        android:text="🧪 Testar Manobra no Painel da Moto"
+                        android:text="🧪 Test a turn on the pod"
                         android:textColor="#0A0E17"
                         android:textStyle="bold" />
                 </LinearLayout>
@@ -440,7 +440,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="14dp"
-                    android:text="Inicie uma rota no Google Maps com o celular no bolso. As conversões, saídas de rotatórias e distâncias serão enviadas automaticamente para o display da moto.\n\nNota sobre o Waze: O aplicativo Waze não publica instruções curva a curva nas notificações do Android (utiliza apenas comandos de áudio e tela interna do app)."
+                    android:text="Start a route in Google Maps and keep the phone in your pocket. Turns, roundabout exits and distances are sent to the pod.\n\nNote on Waze: it does not put turn-by-turn directions in Android notifications."
                     android:textColor="#50607A"
                     android:textSize="11sp" />
             </LinearLayout>
@@ -462,7 +462,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="INSTRUMENTAÇÃO DE CRUZEIRO"
+                    android:text="CRUISE DISPLAY"
                     android:textColor="#8B9BB4"
                     android:textSize="11sp"
                     android:textStyle="bold" />
@@ -480,7 +480,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="VELOCIDADE REAL"
+                        android:text="ACTUAL SPEED"
                         android:textColor="#8B9BB4"
                         android:textSize="11sp"
                         android:textStyle="bold" />
@@ -522,7 +522,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="RUMO MAGNÉTICO"
+                            android:text="MAGNETIC HEADING"
                             android:textColor="#8B9BB4"
                             android:textSize="10sp"
                             android:textStyle="bold" />
@@ -546,7 +546,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="ODÔMETRO PARCIAL"
+                            android:text="TRIP METER"
                             android:textColor="#8B9BB4"
                             android:textSize="10sp"
                             android:textStyle="bold" />
@@ -575,7 +575,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="EXIBIÇÃO QUANDO LIVRE DE ROTAS"
+                        android:text="SHOW WHEN NO ROUTE"
                         android:textColor="#8B9BB4"
                         android:textSize="10sp"
                         android:textStyle="bold" />
@@ -593,7 +593,7 @@
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:checked="true"
-                            android:text="Velocímetro"
+                            android:text="Speedometer"
                             android:textColor="#E8EDF3"
                             android:textSize="13sp" />
 
@@ -602,7 +602,7 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:text="Bússola 360°"
+                            android:text="360° compass"
                             android:textColor="#E8EDF3"
                             android:textSize="13sp" />
                     </RadioGroup>
@@ -627,7 +627,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="CONEXÃO &amp; DISPOSITIVO (RE_DISP)"
+                    android:text="CONNECTION &amp; DEVICE (RE_DISP)"
                     android:textColor="#8B9BB4"
                     android:textSize="11sp"
                     android:textStyle="bold" />
@@ -646,7 +646,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:backgroundTint="#00C2D9"
-                        android:text="Conectar ao Tripper Pod"
+                        android:text="Connect to Tripper Pod"
                         android:textColor="#0A0E17"
                         android:textStyle="bold" />
 
@@ -655,7 +655,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
-                        android:text="Auto-conectar ao ligar a moto (Zero consumo parado)"
+                        android:text="Auto-connect when bike starts"
                         android:textColor="#E8EDF3"
                         android:textSize="12sp" />
 
@@ -672,7 +672,7 @@
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:layout_marginEnd="4dp"
-                            android:text="🕒 Acertar Hora" />
+                            android:text="🕒 Set time" />
 
                         <Button
                             android:id="@+id/btnCall"
@@ -681,7 +681,7 @@
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:layout_marginStart="4dp"
-                            android:text="📞 Alerta Chamada" />
+                            android:text="📞 Call alert" />
                     </LinearLayout>
 
                     <Button
@@ -691,7 +691,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
                         android:backgroundTint="#232F42"
-                        android:text="🗑️ Esquecer Dispositivo / Redefinir Pareamento"
+                        android:text="🗑️ Forget device / reset pairing"
                         android:textColor="#E8EDF3" />
                 </LinearLayout>
 
@@ -714,7 +714,7 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:text="DIAGNÓSTICO E LOGS"
+                            android:text="DIAGNOSTICS &amp; LOGS"
                             android:textColor="#8B9BB4"
                             android:textSize="10sp"
                             android:textStyle="bold" />
@@ -724,14 +724,14 @@
                             style="?android:attr/buttonStyleSmall"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="📋 Copiar" />
+                            android:text="📋 Copy" />
 
                         <Button
                             android:id="@+id/btnShareLogs"
                             style="?android:attr/buttonStyleSmall"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="📤 Enviar" />
+                            android:text="📤 Send" />
 
                         <Button
                             android:id="@+id/btnClearLogs"
@@ -748,7 +748,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
                         android:backgroundTint="#00C2D9"
-                        android:text="📄 Gerar Relatório de Logs"
+                        android:text="📄 Create log report"
                         android:textColor="#0A0E17"
                         android:textStyle="bold" />
 
@@ -761,7 +761,7 @@
                         android:fontFamily="monospace"
                         android:padding="6dp"
                         android:scrollbars="vertical"
-                        android:text="Gravação contínua em disco desativada (economiza bateria e evita travamentos).\n\nToque no botão 'Gerar Relatório de Logs' acima quando desejar inspecionar o status do sistema."
+                        android:text="Continuous logging to disk is off (saves battery).\n\nTap 'Create log report' above to check system status."
                         android:textColor="#8B9BB4"
                         android:textSize="10sp" />
                 </LinearLayout>
@@ -815,7 +815,7 @@
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
-            android:text="📊\nPainel"
+            android:text="📊\nDashboard"
             android:textColor="#00C2D9"
             android:textSize="11sp"
             android:textStyle="bold" />
@@ -826,7 +826,7 @@
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
-            android:text="🧭\nRotas"
+            android:text="🧭\nRoutes"
             android:textColor="#8B9BB4"
             android:textSize="11sp" />
 
@@ -836,7 +836,7 @@
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
-            android:text="⚡\nCruzeiro"
+            android:text="⚡\nCruise"
             android:textColor="#8B9BB4"
             android:textSize="11sp" />
 
@@ -846,7 +846,7 @@
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
-            android:text="🔧\nAparelho"
+            android:text="🔧\nDevice"
             android:textColor="#8B9BB4"
             android:textSize="11sp" />
     </LinearLayout>

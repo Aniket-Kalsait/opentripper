@@ -177,13 +177,13 @@ public class MainActivity extends Activity implements TripperBridge.Listener, Di
 
         btnReconnectListener.setOnClickListener(v -> {
             TurnByTurnService.ensureServiceBound(this);
-            Toast.makeText(this, "🔄 Solicitando reconexão do leitor de notificações...", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "🔄 Reconnecting notification reader...", Toast.LENGTH_SHORT).show();
             checkNotificationPermissionStatus();
         });
 
         btnSimulateManeuver.setOnClickListener(v -> {
             TurnByTurnService.simulateNextStep();
-            Toast.makeText(this, "🧪 Teste de manobra enviado para o painel!", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "🧪 Test turn sent to the pod!", Toast.LENGTH_SHORT).show();
         });
 
         // 5. Inicializa Tab 3 (Cruzeiro)
@@ -212,23 +212,23 @@ public class MainActivity extends Activity implements TripperBridge.Listener, Di
                 bridge.sendPin(pin);
                 pinInput.setText("");
                 llPinValidationCard.setVisibility(View.GONE);
-                Toast.makeText(this, "PIN enviado! Validando...", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "PIN sent! Checking...", Toast.LENGTH_SHORT).show();
             } else {
-                Toast.makeText(this, "Digite os dígitos do PIN", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "Enter the PIN digits", Toast.LENGTH_SHORT).show();
             }
         });
 
         btnForgetDevice.setOnClickListener(v -> {
             new AlertDialog.Builder(this)
-                .setTitle("Esquecer Tripper Pod")
-                .setMessage("Deseja redefinir o pareamento? Na próxima conexão, um novo código PIN surgirá no visor da moto.")
-                .setPositiveButton("Sim, esquecer", (dialog, which) -> {
+                .setTitle("Forget Tripper Pod")
+                .setMessage("Reset pairing? A new PIN will appear on the pod at the next connection.")
+                .setPositiveButton("Yes, forget", (dialog, which) -> {
                     bridge.setPaired(false);
                     bridge.disconnect();
-                    Toast.makeText(this, "Dispositivo esquecido com sucesso!", Toast.LENGTH_LONG).show();
-                    log("Dispositivo esquecido. Pareamento resetado.", "info");
+                    Toast.makeText(this, "Device forgotten!", Toast.LENGTH_LONG).show();
+                    log("Device forgotten. Pairing reset.", "info");
                 })
-                .setNegativeButton("Cancelar", null)
+                .setNegativeButton("Cancel", null)
                 .show();
         });
 
@@ -261,29 +261,29 @@ public class MainActivity extends Activity implements TripperBridge.Listener, Di
         cbAutoConnect.setChecked(autoConnectSaved);
         cbAutoConnect.setOnCheckedChangeListener((btn, isChecked) -> {
             prefs.edit().putBoolean("auto_connect", isChecked).apply();
-            log("Configuração Auto-Conectar: " + (isChecked ? "ATIVADA" : "DESATIVADA"), "info");
+            log("Auto-connect: " + (isChecked ? "ON" : "OFF"), "info");
         });
 
         // Configuração de Modo Cruzeiro
         rgCruiseMode.setOnCheckedChangeListener((group, checkedId) -> {
             if (checkedId == R.id.rbCompass) {
                 coordinator.setCruiseMode(DisplayCoordinator.CruiseMode.COMPASS);
-                log("Modo Cruzeiro: Bússola Digital 360° selecionada", "info");
+                log("Cruise mode: 360° compass selected", "info");
             } else {
                 coordinator.setCruiseMode(DisplayCoordinator.CruiseMode.SPEEDOMETER);
-                log("Modo Cruzeiro: Velocímetro Digital km/h selecionado", "info");
+                log("Cruise mode: speedometer (km/h) selected", "info");
             }
         });
 
         btnSyncClock.setOnClickListener(v -> {
             bridge.syncTime();
-            log("Relógio sincronizado para hora atual", "tx");
-            Toast.makeText(this, "Relógio sincronizado!", Toast.LENGTH_SHORT).show();
+            log("Clock set to current time", "tx");
+            Toast.makeText(this, "Clock set!", Toast.LENGTH_SHORT).show();
         });
 
         btnCall.setOnClickListener(v -> {
             bridge.setCallOverlay();
-            log("Overlay de chamada enviado", "tx");
+            log("Call alert sent", "tx");
         });
 
         setupLogControls();
@@ -331,22 +331,22 @@ public class MainActivity extends Activity implements TripperBridge.Listener, Di
             btnReconnectListener.setVisibility(View.VISIBLE);
 
             if (TurnByTurnService.isServiceConnected) {
-                tvNotificationStatus.setText("🟢 Leitor Ativo: Conectado e escutando o Android");
+                tvNotificationStatus.setText("🟢 Reader active and listening");
                 tvNotificationStatus.setTextColor(COLOR_GREEN);
             } else {
-                tvNotificationStatus.setText("🟡 Leitor Autorizado: Aguardando vínculo do Android (toque em Reconectar)");
+                tvNotificationStatus.setText("🟡 Reader allowed: waiting for Android (tap Reconnect)");
                 tvNotificationStatus.setTextColor(COLOR_AMBER);
             }
         } else {
             btnEnableNotifications.setVisibility(View.VISIBLE);
             btnAppDetailsSettings.setVisibility(View.VISIBLE);
             btnReconnectListener.setVisibility(View.GONE);
-            tvNotificationStatus.setText("⚠️ Para ler o Google Maps e Waze, autorize o acesso a notificações:");
+            tvNotificationStatus.setText("⚠️ To read Google Maps and Waze, allow notification access:");
             tvNotificationStatus.setTextColor(COLOR_AMBER);
         }
 
         if (tvLastNotificationIntercepted != null) {
-            tvLastNotificationIntercepted.setText("Última notificação: " + TurnByTurnService.lastNotificationSummary);
+            tvLastNotificationIntercepted.setText("Last notification: " + TurnByTurnService.lastNotificationSummary);
         }
     }
 
@@ -354,7 +354,7 @@ public class MainActivity extends Activity implements TripperBridge.Listener, Di
     public void onDisplayMirrorUpdated(String mode, int iconCode, String primaryText, String bottomText) {
         String currentTime = clockFormat.format(new Date());
         tvMirrorClock.setText(currentTime);
-        tvMirrorMode.setText("MODO: " + mode.toUpperCase(Locale.ROOT));
+        tvMirrorMode.setText("MODE: " + mode.toUpperCase(Locale.ROOT));
         tvMirrorIcon.setText(TripperProtocol.getIconName(iconCode));
         tvMirrorPrimary.setText(primaryText);
         tvMirrorBottom.setText(bottomText.toUpperCase(Locale.ROOT));
@@ -363,8 +363,8 @@ public class MainActivity extends Activity implements TripperBridge.Listener, Di
         if (primaryText.contains("km/h")) {
             tvDashSpeed.setText(primaryText);
         }
-        if (bottomText.toLowerCase().contains("viagem") || bottomText.toLowerCase().contains("sessão")) {
-            tvDashTrip.setText(bottomText.replace("Viagem: ", "").replace("Sessão: ", ""));
+        if (bottomText.toLowerCase().contains("trip") || bottomText.toLowerCase().contains("session")) {
+            tvDashTrip.setText(bottomText.replace("Trip: ", "").replace("Session: ", ""));
         }
 
         // Atualiza Tab 2 (Navegação)
@@ -373,18 +373,18 @@ public class MainActivity extends Activity implements TripperBridge.Listener, Di
             tvNavManeuverTitle.setText(step.rawTitle.isEmpty() ? TripperProtocol.getIconName(step.iconCode) : step.rawTitle);
             tvNavDistance.setText(primaryText);
             if (step.etaHour != 0xFF) {
-                tvNavEta.setText(String.format("Chegada estimada: %02d:%02d", step.etaHour, step.etaMinute));
+                tvNavEta.setText(String.format("Estimated arrival: %02d:%02d", step.etaHour, step.etaMinute));
             } else {
-                tvNavEta.setText("Rota ativa em andamento");
+                tvNavEta.setText("Route in progress");
             }
         } else {
-            tvNavManeuverTitle.setText("Nenhuma rota ativa no momento");
+            tvNavManeuverTitle.setText("No active route");
             tvNavDistance.setText("-- m");
-            tvNavEta.setText("Aguardando navegação do Waze / Maps");
+            tvNavEta.setText("Waiting for Waze / Maps navigation");
         }
 
         if (tvLastNotificationIntercepted != null) {
-            tvLastNotificationIntercepted.setText("Última notificação: " + TurnByTurnService.lastNotificationSummary);
+            tvLastNotificationIntercepted.setText("Last notification: " + TurnByTurnService.lastNotificationSummary);
         }
 
         // Atualiza Tab 3 (Cruzeiro)
@@ -398,7 +398,7 @@ public class MainActivity extends Activity implements TripperBridge.Listener, Di
     private void setupLogControls() {
         btnGenerateLogs.setOnClickListener(v -> {
             generateSystemReport();
-            Toast.makeText(this, "Relatório de logs gerado!", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "Log report created!", Toast.LENGTH_SHORT).show();
         });
 
         btnCopyLogs.setOnClickListener(v -> {
@@ -406,7 +406,7 @@ public class MainActivity extends Activity implements TripperBridge.Listener, Di
             ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
             ClipData clip = ClipData.newPlainText("OpenTripper Logs", textToCopy);
             clipboard.setPrimaryClip(clip);
-            Toast.makeText(this, "Logs copiados!", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "Logs copied!", Toast.LENGTH_SHORT).show();
         });
 
         btnShareLogs.setOnClickListener(v -> {
@@ -415,7 +415,7 @@ public class MainActivity extends Activity implements TripperBridge.Listener, Di
             shareIntent.setType("text/plain");
             shareIntent.putExtra(Intent.EXTRA_SUBJECT, "OpenTripper Logs");
             shareIntent.putExtra(Intent.EXTRA_TEXT, textToShare);
-            startActivity(Intent.createChooser(shareIntent, "Enviar logs via..."));
+            startActivity(Intent.createChooser(shareIntent, "Send logs via..."));
         });
 
         btnClearLogs.setOnClickListener(v -> {
@@ -423,23 +423,23 @@ public class MainActivity extends Activity implements TripperBridge.Listener, Di
                 memoryLogs.clear();
             }
             currentReport = "";
-            logView.setText("Logs limpos da memória.\nToque em 'Gerar Relatório de Logs' para atualizar.");
-            Toast.makeText(this, "Histórico limpo!", Toast.LENGTH_SHORT).show();
+            logView.setText("Logs cleared.\nTap 'Create log report' to refresh.");
+            Toast.makeText(this, "History cleared!", Toast.LENGTH_SHORT).show();
         });
     }
 
     private String generateReportString() {
         StringBuilder sb = new StringBuilder();
-        sb.append("=== OpenTripper v0.5.4 Relatório de Diagnóstico ===\n");
-        sb.append("Data/Hora: ").append(new Date().toString()).append("\n");
-        sb.append("Status BLE: ").append(bridge != null ? bridge.getState().name() : "N/A").append("\n");
-        sb.append("Leitor Notificações: ").append(TurnByTurnService.isServiceConnected ? "CONECTADO" : "DESCONECTADO").append("\n");
-        sb.append("Permissão Notificações: ").append(TurnByTurnService.isNotificationAccessGranted(this) ? "CONCEDIDA" : "NEGADA").append("\n");
-        sb.append("Última Notificação Interceptada: ").append(TurnByTurnService.lastNotificationSummary).append("\n\n");
-        sb.append("--- Últimos 30 Eventos do Sistema ---\n");
+        sb.append("=== OpenTripper v0.5.4 Diagnostic report ===\n");
+        sb.append("Date/time: ").append(new Date().toString()).append("\n");
+        sb.append("BLE status: ").append(bridge != null ? bridge.getState().name() : "N/A").append("\n");
+        sb.append("Notification reader: ").append(TurnByTurnService.isServiceConnected ? "CONNECTED" : "DISCONNECTED").append("\n");
+        sb.append("Notification permission: ").append(TurnByTurnService.isNotificationAccessGranted(this) ? "GRANTED" : "DENIED").append("\n");
+        sb.append("Last notification read: ").append(TurnByTurnService.lastNotificationSummary).append("\n\n");
+        sb.append("--- Last 30 system events ---\n");
         synchronized (memoryLogs) {
             if (memoryLogs.isEmpty()) {
-                sb.append("(Nenhum evento registrado recentemente)\n");
+                sb.append("(No recent events)\n");
             } else {
                 for (String logLine : memoryLogs) {
                     sb.append(logLine).append("\n");
@@ -535,7 +535,7 @@ public class MainActivity extends Activity implements TripperBridge.Listener, Di
         switch (state) {
             case WAITING_PIN:
                 statusDot.setBackgroundColor(COLOR_AMBER);
-                statusText.setText("DIGITE O PIN EXIBIDO NA MOTO");
+                statusText.setText("ENTER THE PIN SHOWN ON THE BIKE");
                 if (llPinValidationCard != null) {
                     llPinValidationCard.setVisibility(View.VISIBLE);
                     pinInput.requestFocus();
@@ -543,8 +543,8 @@ public class MainActivity extends Activity implements TripperBridge.Listener, Di
                 break;
             case DISCONNECTED:
                 statusDot.setBackgroundColor(COLOR_RED);
-                statusText.setText("DESCONECTADO");
-                btnConnect.setText("Conectar ao Tripper Pod");
+                statusText.setText("DISCONNECTED");
+                btnConnect.setText("Connect to Tripper Pod");
                 btnConnect.setEnabled(true);
                 if (llPinValidationCard != null) {
                     llPinValidationCard.setVisibility(View.GONE);
@@ -553,20 +553,20 @@ public class MainActivity extends Activity implements TripperBridge.Listener, Di
                 break;
             case SCANNING:
                 statusDot.setBackgroundColor(COLOR_AMBER);
-                statusText.setText("BUSCANDO (RE_DISP)...");
-                btnConnect.setText("Buscando Pod...");
+                statusText.setText("SEARCHING (RE_DISP)...");
+                btnConnect.setText("Searching for pod...");
                 btnConnect.setEnabled(false);
                 break;
             case CONNECTING:
                 statusDot.setBackgroundColor(COLOR_CYAN);
-                statusText.setText("CONECTANDO...");
-                btnConnect.setText("Conectando...");
+                statusText.setText("CONNECTING...");
+                btnConnect.setText("Connecting...");
                 btnConnect.setEnabled(false);
                 break;
             case CONNECTED:
                 statusDot.setBackgroundColor(COLOR_GREEN);
-                statusText.setText("CONECTADO (RE_DISP)");
-                btnConnect.setText("Desconectar Pod");
+                statusText.setText("CONNECTED (RE_DISP)");
+                btnConnect.setText("Disconnect pod");
                 btnConnect.setEnabled(true);
                 if (llPinValidationCard != null) {
                     llPinValidationCard.setVisibility(View.GONE);

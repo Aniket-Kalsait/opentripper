@@ -59,7 +59,7 @@ public class TurnByTurnService extends NotificationListenerService {
 
     // Diagnósticos em Tempo Real
     public static boolean isServiceConnected = false;
-    public static String lastNotificationSummary = "Nenhuma notificação capturada ainda";
+    public static String lastNotificationSummary = "No notification read yet";
     public static long lastNotificationTimestamp = 0;
     private static int simulationStepIndex = 0;
 
@@ -108,7 +108,7 @@ public class TurnByTurnService extends NotificationListenerService {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             try {
                 requestRebind(new ComponentName(context, TurnByTurnService.class));
-                TripperBridge.logStatic("🔄 Solicitado requestRebind() do Leitor de Notificações", "sys");
+                TripperBridge.logStatic("🔄 Asked to rebind notification reader", "sys");
             } catch (Throwable ignored) {}
         }
 
@@ -124,7 +124,7 @@ public class TurnByTurnService extends NotificationListenerService {
     public void onListenerConnected() {
         super.onListenerConnected();
         isServiceConnected = true;
-        TripperBridge.logStatic("🟢 [TurnByTurn] Serviço conectado e ouvindo o Android!", "sys");
+        TripperBridge.logStatic("🟢 [TurnByTurn] Service connected and listening!", "sys");
 
         // Lê imediatamente notificações ativas caso o Maps ou Waze já estejam navegando
         try {
@@ -143,7 +143,7 @@ public class TurnByTurnService extends NotificationListenerService {
     public void onListenerDisconnected() {
         super.onListenerDisconnected();
         isServiceConnected = false;
-        TripperBridge.logStatic("⚠️ [TurnByTurn] Serviço desvinculado pelo Android! Tentando reconectar...", "err");
+        TripperBridge.logStatic("⚠️ [TurnByTurn] Service unbound by Android! Reconnecting...", "err");
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             try {
                 requestRebind(new ComponentName(this, TurnByTurnService.class));
@@ -212,7 +212,7 @@ public class TurnByTurnService extends NotificationListenerService {
                 activeListener.onNavStepUpdated(step);
             }
         } else {
-            TripperBridge.logStatic("[NAV] ℹ️ Ignorado (sem manobra/distância ativa)", "sys");
+            TripperBridge.logStatic("[NAV] ℹ️ Ignored (no active turn or distance)", "sys");
         }
     }
 
@@ -222,7 +222,7 @@ public class TurnByTurnService extends NotificationListenerService {
         String pkg = sbn.getPackageName();
         if ("com.google.android.apps.maps".equals(pkg) || "com.waze".equals(pkg)) {
             lastActiveStep = null;
-            TripperBridge.logStatic("[NAV] Notificação de navegação removida pelo " + (pkg.contains("waze") ? "Waze" : "Maps"), "sys");
+            TripperBridge.logStatic("[NAV] Navigation notification removed by " + (pkg.contains("waze") ? "Waze" : "Maps"), "sys");
             if (activeListener != null) {
                 activeListener.onNavigationFinished();
             }
@@ -416,20 +416,20 @@ public class TurnByTurnService extends NotificationListenerService {
         NavStep step;
         switch (simulationStepIndex) {
             case 1:
-                step = parseNavigation("Em 450 m", "Vire à direita na Av. Paulista", "18:45", "", "");
+                step = parseNavigation("In 450 m", "Turn right onto MG Road", "18:45", "", "");
                 break;
             case 2:
-                step = parseNavigation("Em 120 m", "Entre na rotatória e pegue a 2ª saída", "18:45", "", "");
+                step = parseNavigation("In 120 m", "At the roundabout take the 2nd exit", "18:45", "", "");
                 break;
             case 3:
-                step = parseNavigation("A 35 metros", "Curva acentuada à esquerda na Rua Bela Cintra", "18:46", "", "");
+                step = parseNavigation("In 35 m", "Sharp left onto FC Road", "18:46", "", "");
                 break;
             case 4:
-                step = parseNavigation("Você chegou", "Destino à direita", "18:47", "", "");
+                step = parseNavigation("You have arrived", "Destination on the right", "18:47", "", "");
                 break;
             default:
                 lastActiveStep = null;
-                TripperBridge.logStatic("🧪 [Simulação] Rota de teste finalizada. Retornando ao velocímetro.", "sys");
+                TripperBridge.logStatic("🧪 [Test] Test route finished. Back to speedometer.", "sys");
                 if (activeListener != null) {
                     activeListener.onNavigationFinished();
                 }
@@ -438,7 +438,7 @@ public class TurnByTurnService extends NotificationListenerService {
 
         if (step != null) {
             lastActiveStep = step;
-            TripperBridge.logStatic("🧪 [Simulação] Passo " + simulationStepIndex + ": " + 
+            TripperBridge.logStatic("🧪 [Test] Step " + simulationStepIndex + ": " + 
                 TripperProtocol.getIconName(step.iconCode) + " a " + step.distanceValue + (step.distanceUnit == 0x02 ? "00m" : "m"), "tx");
             if (activeListener != null) {
                 activeListener.onNavStepUpdated(step);

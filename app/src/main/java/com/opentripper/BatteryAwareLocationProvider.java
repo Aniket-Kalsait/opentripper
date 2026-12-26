@@ -47,7 +47,7 @@ public class BatteryAwareLocationProvider implements LocationListener {
 
         if (context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
             if (listener != null) {
-                listener.onGpsStatusChanged(false, "Permissão de GPS necessária");
+                listener.onGpsStatusChanged(false, "GPS permission required");
             }
             return false;
         }
@@ -58,7 +58,7 @@ public class BatteryAwareLocationProvider implements LocationListener {
 
         if (locationManager == null) {
             if (listener != null) {
-                listener.onGpsStatusChanged(false, "Serviço de GPS indisponível");
+                listener.onGpsStatusChanged(false, "GPS service unavailable");
             }
             return false;
         }
@@ -72,7 +72,7 @@ public class BatteryAwareLocationProvider implements LocationListener {
 
         if (!gpsEnabled && !networkEnabled) {
             if (listener != null) {
-                listener.onGpsStatusChanged(false, "Serviços de localização desativados");
+                listener.onGpsStatusChanged(false, "Location services are off");
             }
             return false;
         }
@@ -104,7 +104,7 @@ public class BatteryAwareLocationProvider implements LocationListener {
             if (registeredAny) {
                 isRunning = true;
                 if (listener != null) {
-                    listener.onGpsStatusChanged(true, "GPS ativo (Rastreamento de Velocidade)");
+                    listener.onGpsStatusChanged(true, "GPS active (speed tracking)");
                 }
 
                 // Tenta carregar última localização conhecida imediatamente
@@ -122,7 +122,7 @@ public class BatteryAwareLocationProvider implements LocationListener {
             return false;
         } catch (SecurityException se) {
             if (listener != null) {
-                listener.onGpsStatusChanged(false, "Erro de segurança ao iniciar GPS");
+                listener.onGpsStatusChanged(false, "Security error while starting GPS");
             }
             return false;
         }
@@ -144,7 +144,7 @@ public class BatteryAwareLocationProvider implements LocationListener {
         isRunning = false;
         lastLocation = null;
         if (listener != null) {
-            listener.onGpsStatusChanged(false, "GPS pausado (economia de bateria)");
+            listener.onGpsStatusChanged(false, "GPS paused (saving battery)");
         }
     }
 

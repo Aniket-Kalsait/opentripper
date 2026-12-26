@@ -184,13 +184,13 @@ public class TripperBridge {
 
         BluetoothAdapter adapter = bluetoothManager.getAdapter();
         if (adapter == null || !adapter.isEnabled()) {
-            log("Bluetooth do celular está desligado!", "err");
+            log("Phone Bluetooth is off!", "err");
             return;
         }
 
         BluetoothLeScanner scanner = adapter.getBluetoothLeScanner();
         if (scanner == null) {
-            log("BluetoothLeScanner indisponível", "err");
+            log("BluetoothLeScanner unavailable", "err");
             return;
         }
 
@@ -201,7 +201,7 @@ public class TripperBridge {
 
         scanning = true;
         setState(State.SCANNING);
-        log("Buscando Tripper Pod (RE_DISP)...", "info");
+        log("Searching for Tripper Pod (RE_DISP)...", "info");
 
         scanner.startScan(Collections.singletonList(filter), settings, scanCallback);
 
@@ -211,7 +211,7 @@ public class TripperBridge {
                 scanner.stopScan(scanCallback);
                 scanning = false;
                 setState(State.DISCONNECTED);
-                log("Tempo limite: RE_DISP não encontrado em 15s. Desligue e religue a chave da moto.", "err");
+                log("RE_DISP not found in 15s. Turn the bike key off and on.", "err");
             }
         }, 15000);
     }
@@ -227,7 +227,7 @@ public class TripperBridge {
             }
 
             BluetoothDevice dev = result.getDevice();
-            log("Encontrado: " + dev.getName() + " (" + dev.getAddress() + ") - Conectando...", "info");
+            log("Found: " + dev.getName() + " (" + dev.getAddress() + ") - Connecting...", "info");
             setState(State.CONNECTING);
             bluetoothGatt = dev.connectGatt(context, false, gattCallback, BluetoothDevice.TRANSPORT_LE);
         }
@@ -236,7 +236,7 @@ public class TripperBridge {
         public void onScanFailed(int errorCode) {
             scanning = false;
             setState(State.DISCONNECTED);
-            log("Scan BLE falhou, código: " + errorCode, "err");
+            log("BLE scan failed, code: " + errorCode, "err");
         }
     };
 
@@ -244,10 +244,10 @@ public class TripperBridge {
         @Override
         public void onConnectionStateChange(BluetoothGatt gatt, int status, int newState) {
             if (newState == BluetoothProfile.STATE_CONNECTED) {
-                log("Conectado! Descobrindo serviços...", "info");
+                log("Connected! Discovering services...", "info");
                 gatt.discoverServices();
             } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
-                log("⚠️ Desconectado do Tripper Pod (status=" + status + ")", "err");
+                log("⚠️ Disconnected from Tripper Pod (status=" + status + ")", "err");
                 cleanConnection();
             }
         }
@@ -256,12 +256,12 @@ public class TripperBridge {
         public void onServicesDiscovered(BluetoothGatt gatt, int status) {
             BluetoothGattService service = gatt.getService(SERVICE_UUID);
             if (service == null) {
-                log("Serviço NXP não encontrado!", "err");
+                log("NXP service not found!", "err");
                 return;
             }
             BluetoothGattCharacteristic ch = service.getCharacteristic(CHAR_UUID);
             if (ch == null) {
-                log("Característica NXP não encontrada!", "err");
+                log("NXP characteristic not found!", "err");
                 return;
             }
             writeCharacteristic = ch;
@@ -281,7 +281,7 @@ public class TripperBridge {
                 }
             }
 
-            log("✅ Canal pronto! Aguardando 200ms de acomodação...", "tx");
+            log("✅ Channel ready! Waiting 200ms...", "tx");
 
             // Pausa de 200ms confirmada pelo WazeTripper
             mainHandler.postDelayed(TripperBridge.this::performHandshake, 200);
@@ -296,7 +296,7 @@ public class TripperBridge {
 
     private void performHandshake() {
         if (isPaired()) {
-            log("Dispositivo já pareado: Enviando Reconexão rápida...", "info");
+            log("Already paired: quick reconnect...", "info");
             enqueuePacket(TripperProtocol.HANDSHAKE_RESUME, "RESUME");
             startKeepalive();
             mainHandler.postDelayed(() -> {
@@ -305,15 +305,15 @@ public class TripperBridge {
                     enqueuePacket(TripperProtocol.PING_FW, "PING_FW");
                     enqueuePacket(TripperProtocol.PING_FW, "PING_FW");
                     setState(State.CONNECTED);
-                    log("✅ Sessão estabelecida e ativa!", "tx");
+                    log("✅ Session active!", "tx");
                 }, 150);
             }, 200);
         } else {
-            log("Novo dispositivo: Solicitando PIN na tela...", "info");
+            log("New device: asking for PIN...", "info");
             enqueuePacket(TripperProtocol.HANDSHAKE_SHOW_PIN, "SHOW PIN");
             startKeepalive();
             setState(State.WAITING_PIN);
-            log("👉 Digite o PIN que apareceu na tela da moto!", "sys");
+            log("👉 Enter the PIN shown on the pod!", "sys");
         }
     }
 
@@ -341,14 +341,14 @@ public class TripperBridge {
     public void setCompass(byte direction, String name) {
         byte[] pkt = TripperProtocol.buildCompassPacket(direction);
         activeScreenPacket = pkt;
-        activeScreenDesc = "Bússola " + name;
+        activeScreenDesc = "Compass " + name;
         enqueuePacket(pkt, "COMPASS " + name);
     }
 
     public void setCallOverlay() {
         byte[] pkt = TripperProtocol.buildCallIconPacket();
         activeScreenPacket = pkt;
-        activeScreenDesc = "Ícone Ligação";
+        activeScreenDesc = "Call icon";
         enqueuePacket(pkt, "CALL OVERLAY");
     }
 

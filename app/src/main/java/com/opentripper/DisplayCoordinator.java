@@ -143,7 +143,7 @@ public class DisplayCoordinator implements TurnByTurnService.NavListener, Batter
         byte[] packet;
 
         if (isNavigating) {
-            modeName = "Navegação GPS Ativa";
+            modeName = "GPS navigation active";
             iconCode = currentNavStep.iconCode;
             
             if (currentNavStep.distanceUnit == 0x02) {
@@ -154,13 +154,13 @@ public class DisplayCoordinator implements TurnByTurnService.NavListener, Batter
             }
 
             if (currentNavStep.etaHour != 0xFF) {
-                bottomText = String.format(Locale.US, "Chegada: %02d:%02d", currentNavStep.etaHour, currentNavStep.etaMinute);
+                bottomText = String.format(Locale.US, "ETA: %02d:%02d", currentNavStep.etaHour, currentNavStep.etaMinute);
             } else if (!TextUtils.isEmpty(currentNavStep.rawTitle)) {
                 bottomText = currentNavStep.rawTitle;
             } else if (!TextUtils.isEmpty(currentNavStep.rawText)) {
                 bottomText = currentNavStep.rawText;
             } else {
-                bottomText = "Em navegação";
+                bottomText = "Navigating";
             }
 
             // Calcula intensidade por proximidade (anel LED em volta da tela do Tripper)
@@ -181,18 +181,18 @@ public class DisplayCoordinator implements TurnByTurnService.NavListener, Batter
         } else {
             // Modo Cruzeiro
             if (cruiseMode == CruiseMode.SPEEDOMETER) {
-                modeName = "Cruzeiro: Velocímetro Digital";
+                modeName = "Cruise: Digital speedometer";
                 iconCode = TripperProtocol.MANEUVER_STRAIGHT; // 0x09 Seta para cima
                 primaryText = currentSpeedKmH + " km/h";
-                bottomText = String.format(Locale.US, "Viagem: %.1f km", tripDistanceKm);
+                bottomText = String.format(Locale.US, "Trip: %.1f km", tripDistanceKm);
                 packet = TripperProtocol.buildSpeedometerPacket(currentSpeedKmH, tripDistanceKm);
             } else {
-                modeName = "Cruzeiro: Bússola 360°";
+                modeName = "Cruise: 360° compass";
                 iconCode = TripperProtocol.SCREEN_COMPASS; // 0x41 Bússola
                 int headingInt = Math.round(currentBearing);
                 if (headingInt < 0) headingInt += 360;
                 primaryText = headingInt + "° " + getHeadingCompassName(headingInt);
-                bottomText = String.format(Locale.US, "Viagem: %.1f km", tripDistanceKm);
+                bottomText = String.format(Locale.US, "Trip: %.1f km", tripDistanceKm);
 
                 byte dirByte = TripperProtocol.bearingToDirection(currentBearing);
                 packet = TripperProtocol.buildCompassPacket(dirByte, false);

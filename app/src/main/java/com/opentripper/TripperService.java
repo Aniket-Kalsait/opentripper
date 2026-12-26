@@ -56,7 +56,7 @@ public class TripperService extends Service implements TripperBridge.Listener {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        startForeground(NOTIFICATION_ID, buildForegroundNotification("Aguardando conexão com a moto..."));
+        startForeground(NOTIFICATION_ID, buildForegroundNotification("Waiting for the bike..."));
 
         boolean autoConnect = prefs.getBoolean("auto_connect", false);
         if (autoConnect && !bridge.isConnected()) {
@@ -108,14 +108,14 @@ public class TripperService extends Service implements TripperBridge.Listener {
                 displayCoordinator.onConnected();
             }
             if (nm != null) {
-                nm.notify(NOTIFICATION_ID, buildForegroundNotification("🟢 Conectado ao Tripper Pod (Hunter 350)"));
+                nm.notify(NOTIFICATION_ID, buildForegroundNotification("🟢 Connected to Tripper Pod (Hunter 350)"));
             }
         } else if (state == TripperBridge.State.DISCONNECTED) {
             if (displayCoordinator != null) {
                 displayCoordinator.onDisconnected();
             }
             if (nm != null) {
-                nm.notify(NOTIFICATION_ID, buildForegroundNotification("🔴 Moto desconectada. Serviços pausados."));
+                nm.notify(NOTIFICATION_ID, buildForegroundNotification("🔴 Bike disconnected. Services paused."));
             }
         }
 
@@ -135,10 +135,10 @@ public class TripperService extends Service implements TripperBridge.Listener {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationChannel channel = new NotificationChannel(
                 CHANNEL_ID,
-                "OpenTripper Serviço de Conexão",
+                "OpenTripper connection service",
                 NotificationManager.IMPORTANCE_LOW
             );
-            channel.setDescription("Mantém a comunicação e navegação com o Tripper Pod no bolso");
+            channel.setDescription("Keeps the Tripper Pod connected while the phone is in your pocket");
             channel.setShowBadge(false);
             NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
             if (nm != null) {
