@@ -7,10 +7,12 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 
-    <!-- Android 12+ (API 31+) -->
+    <!-- Android 12+ (API 31+) & Companion Device (Samsung One UI background stability) -->
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
+    <uses-permission android:name="android.permission.REQUEST_COMPANION_RUN_IN_BACKGROUND" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <!-- Permissões de Notificação e Foreground Service -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
@@ -19,6 +21,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="true" />
+    <uses-feature android:name="android.software.companion_device_setup" android:required="false" />
 
     <application
         android:allowBackup="true"
@@ -53,6 +56,44 @@
             android:name=".TripperService"
             android:foregroundServiceType="connectedDevice|location"
             android:exported="false" />
+
+        <!-- Quick Settings Tile (Samsung S25+ Quick Panel) -->
+        <service
+            android:name=".TripperTileService"
+            android:label="OpenTripper"
+            android:icon="@mipmap/ic_launcher"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <!-- Broadcast API for Samsung Modes & Routines / Tasker / MacroDroid -->
+        <receiver
+            android:name=".TripperActionReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.opentripper.ACTION_CONNECT" />
+                <action android:name="com.opentripper.ACTION_DISCONNECT" />
+                <action android:name="com.opentripper.ACTION_MODE_SPEED" />
+                <action android:name="com.opentripper.ACTION_MODE_COMPASS" />
+                <action android:name="com.opentripper.ACTION_MODE_FUEL" />
+                <action android:name="com.opentripper.ACTION_TOGGLE_NIGHT" />
+                <action android:name="com.opentripper.ACTION_RESET_TRIP" />
+            </intent-filter>
+        </receiver>
+        <!-- Home Screen Widget (Samsung S25+ One UI) -->
+        <receiver
+            android:name=".TripperWidgetProvider"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_tripper_info" />
+        </receiver>
     </application>
 
 </manifest>

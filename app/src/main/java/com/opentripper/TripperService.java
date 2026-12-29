@@ -50,20 +50,33 @@ public class TripperService extends Service implements TripperBridge.Listener {
         bridge = new TripperBridge(this, this);
         displayCoordinator = new DisplayCoordinator(this, bridge);
 
+        TurnByTurnService.setLeftHandTraffic(prefs.getBoolean("left_hand_traffic", true));
         TurnByTurnService.ensureServiceBound(this);
         createNotificationChannel();
     }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        startForeground(NOTIFICATION_ID, buildForegroundNotification("Waiting for the bike..."));
+        try {
+            startForeground(NOTIFICATION_ID, buildForegroundNotification("Waiting for the bike..."));
+        } catch (SecurityException se) {
+            onLog("Foreground service permission missing: " + se.getMessage(), "err");
+        }
 
         boolean autoConnect = prefs.getBoolean("auto_connect", false);
-        if (autoConnect && !bridge.isConnected()) {
+        boolean forceConnect = intent != null && TripperActionReceiver.ACTION_CONNECT.equals(intent.getAction());
+        if ((autoConnect || forceConnect) && bridge != null && !bridge.isConnected()) {
             bridge.startConnect();
         }
 
         return START_STICKY;
+    }
+
+    public void updateNotificationStatus(String text) {
+        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm != null) {
+            nm.notify(NOTIFICATION_ID, buildForegroundNotification(text));
+        }
     }
 
     public void setUiListener(TripperBridge.Listener listener) {
@@ -93,7 +106,7 @@ public class TripperService extends Service implements TripperBridge.Listener {
             instance = null;
         }
         if (displayCoordinator != null) {
-            displayCoordinator.onDisconnected();
+            displayCoordinator.shutdown();
         }
         if (bridge != null) {
             bridge.disconnect();
@@ -122,6 +135,7 @@ public class TripperService extends Service implements TripperBridge.Listener {
         if (uiListener != null) {
             uiListener.onStateChanged(state);
         }
+        TripperWidgetProvider.refreshAll(this);
     }
 
     @Override

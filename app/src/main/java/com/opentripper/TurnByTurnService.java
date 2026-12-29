@@ -54,14 +54,58 @@ public class TurnByTurnService extends NotificationListenerService {
         void onNavigationFinished();
     }
 
+    public interface CallListener {
+        void onIncomingCall(String callerName, String sourceApp);
+        void onCallEnded();
+    }
+
     private static NavListener activeListener = null;
+    private static CallListener callListener = null;
     private static NavStep lastActiveStep = null;
+    private static String activeCallKey = null;
+    public static String lastCallerName = "";
+    public static String lastCallSource = "";
+    public static boolean isCallRinging = false;
 
     // Diagnósticos em Tempo Real
     public static boolean isServiceConnected = false;
     public static String lastNotificationSummary = "No notification read yet";
     public static long lastNotificationTimestamp = 0;
     private static int simulationStepIndex = 0;
+
+    // Default true for Hunter 350 (India / left-hand traffic -> CW roundabouts & U-turns)
+    private static volatile boolean leftHandTraffic = true;
+
+    public static void setCallListener(CallListener listener) {
+        callListener = listener;
+        if (callListener != null && isCallRinging) {
+            callListener.onIncomingCall(lastCallerName, lastCallSource);
+        }
+    }
+
+    public static void setLeftHandTraffic(boolean enabled) {
+        leftHandTraffic = enabled;
+    }
+
+    public static boolean isLeftHandTraffic() {
+        return leftHandTraffic;
+    }
+
+    private static boolean isSupportedNavPackage(String pkg) {
+        return "com.google.android.apps.maps".equals(pkg)
+                || "com.waze".equals(pkg)
+                || "net.osmand".equals(pkg)
+                || "net.osmand.plus".equals(pkg)
+                || "app.organicmaps".equals(pkg);
+    }
+
+    private static String getNavAppLabel(String pkg) {
+        if (pkg == null) return "Nav";
+        if (pkg.contains("waze")) return "Waze";
+        if (pkg.contains("osmand")) return "OsmAnd";
+        if (pkg.contains("organicmaps")) return "Organic Maps";
+        return "Maps";
+    }
 
     public static void setNavListener(NavListener listener) {
         activeListener = listener;
@@ -131,7 +175,7 @@ public class TurnByTurnService extends NotificationListenerService {
             StatusBarNotification[] active = getActiveNotifications();
             if (active != null) {
                 for (StatusBarNotification sbn : active) {
-                    if (sbn != null && ("com.google.android.apps.maps".equals(sbn.getPackageName()) || "com.waze".equals(sbn.getPackageName()))) {
+                    if (sbn != null && isSupportedNavPackage(sbn.getPackageName())) {
                         onNotificationPosted(sbn);
                     }
                 }
@@ -157,12 +201,17 @@ public class TurnByTurnService extends NotificationListenerService {
         isServiceConnected = true;
 
         String pkg = sbn.getPackageName();
-        if (!"com.google.android.apps.maps".equals(pkg) && !"com.waze".equals(pkg)) {
+        Notification notification = sbn.getNotification();
+        if (notification == null || notification.extras == null) return;
+
+        // 1. Intercept incoming calls (Samsung Dialer, Google Dialer, WhatsApp, Telegram, CATEGORY_CALL)
+        if (handleCallNotificationIfApplicable(sbn, pkg, notification)) {
             return;
         }
 
-        Notification notification = sbn.getNotification();
-        if (notification == null || notification.extras == null) return;
+        if (!isSupportedNavPackage(pkg)) {
+            return;
+        }
 
         Bundle extras = notification.extras;
 
@@ -188,9 +237,12 @@ public class TurnByTurnService extends NotificationListenerService {
             }
         } catch (Throwable ignored) {}
 
-        String appName = pkg.contains("waze") ? "Waze" : "Maps";
+        String appName = getNavAppLabel(pkg);
+        BitmapMatchResult iconMatch = inspectLargeIcon(notification);
+        int iconFingerprint = iconMatch.hash;
         lastNotificationTimestamp = System.currentTimeMillis();
-        lastNotificationSummary = "[" + appName + "] " + (!title.isEmpty() ? title : "") + (!text.isEmpty() ? " | " + text : "");
+        lastNotificationSummary = "[" + appName + "] " + (!title.isEmpty() ? title : "") + (!text.isEmpty() ? " | " + text : "")
+                + (iconFingerprint != 0 ? " (icon#" + Integer.toHexString(iconFingerprint) + ")" : "");
         TripperBridge.logStatic("[NAV] Interceptado " + lastNotificationSummary, "info");
 
         // Se a notificação indicar término de trajeto
@@ -205,6 +257,13 @@ public class TurnByTurnService extends NotificationListenerService {
 
         NavStep step = parseNavigation(title, text, subText, summary, ticker, allExtrasBuilder.toString());
         if (step != null) {
+            // If text fell back to straight and bitmap matcher has a stronger learned/classified arrow, use it
+            if (step.iconCode == TripperProtocol.MANEUVER_STRAIGHT && iconMatch.suggestedOpcode >= 0) {
+                step = new NavStep(iconMatch.suggestedOpcode, step.distanceValue, step.distanceUnit,
+                        step.distanceMeters, step.nextIconCode, step.etaHour, step.etaMinute, step.rawTitle, step.rawText);
+            } else if (iconFingerprint != 0 && step.iconCode != TripperProtocol.MANEUVER_STRAIGHT) {
+                NavIconMatcher.learn(iconFingerprint, step.iconCode);
+            }
             lastActiveStep = step;
             String unitStr = step.distanceUnit == 0x02 ? String.format("%.1f km", step.distanceValue / 10.0f) : (step.distanceValue + " m");
             TripperBridge.logStatic("[NAV] ✅ Manobra: " + TripperProtocol.getIconName(step.iconCode) + " a " + unitStr, "tx");
@@ -219,13 +278,168 @@ public class TurnByTurnService extends NotificationListenerService {
     @Override
     public void onNotificationRemoved(StatusBarNotification sbn) {
         if (sbn == null) return;
+        if (activeCallKey != null && activeCallKey.equals(sbn.getKey())) {
+            clearActiveCall("call notification removed");
+            return;
+        }
         String pkg = sbn.getPackageName();
-        if ("com.google.android.apps.maps".equals(pkg) || "com.waze".equals(pkg)) {
+        if (isSupportedNavPackage(pkg)) {
             lastActiveStep = null;
-            TripperBridge.logStatic("[NAV] Navigation notification removed by " + (pkg.contains("waze") ? "Waze" : "Maps"), "sys");
+            TripperBridge.logStatic("[NAV] Navigation notification removed by " + getNavAppLabel(pkg), "sys");
             if (activeListener != null) {
                 activeListener.onNavigationFinished();
             }
+        }
+    }
+
+    private boolean handleCallNotificationIfApplicable(StatusBarNotification sbn, String pkg, Notification notification) {
+        boolean isCallPkg = pkg != null && (
+                pkg.contains("incallui")
+                || pkg.contains("dialer")
+                || pkg.contains("telecom")
+                || "com.whatsapp".equals(pkg)
+                || "com.whatsapp.w4b".equals(pkg)
+                || "org.telegram.messenger".equals(pkg));
+        boolean isCallCategory = Notification.CATEGORY_CALL.equals(notification.category);
+        if (!isCallCategory && !isCallPkg) {
+            return false;
+        }
+
+        Bundle extras = notification.extras;
+        String title = getExtraString(extras, Notification.EXTRA_TITLE, "android.title.big");
+        String text = getExtraString(extras, Notification.EXTRA_TEXT, Notification.EXTRA_BIG_TEXT);
+        String combined = (title + " " + text).toLowerCase(java.util.Locale.US);
+
+        boolean ended = combined.contains("missed call")
+                || combined.contains("call ended")
+                || combined.contains("declined")
+                || combined.contains("ongoing call")
+                || combined.contains("call in progress")
+                || combined.contains("mute")
+                || combined.contains("speaker")
+                || combined.contains("in call");
+        boolean ringing = combined.contains("incoming")
+                || combined.contains("ringing")
+                || combined.contains("voice call")
+                || combined.contains("video call")
+                || (isCallCategory && !ended && notification.fullScreenIntent != null);
+
+        if (ringing && !ended) {
+            String callerName = extractCallerName(extras, title, text);
+            String source = getCallAppLabel(pkg);
+            activeCallKey = sbn.getKey();
+            isCallRinging = true;
+            lastCallerName = callerName;
+            lastCallSource = source;
+            lastNotificationTimestamp = System.currentTimeMillis();
+            lastNotificationSummary = "[CALL:" + source + "] " + callerName;
+            TripperBridge.logStatic("[CALL] Incoming " + source + " call from: " + callerName, "tx");
+            if (callListener != null) {
+                callListener.onIncomingCall(callerName, source);
+            }
+            return true;
+        }
+
+        if (activeCallKey != null && activeCallKey.equals(sbn.getKey()) && ended) {
+            clearActiveCall("call state changed (" + text + ")");
+            return true;
+        }
+        return false;
+    }
+
+    private void clearActiveCall(String reason) {
+        activeCallKey = null;
+        isCallRinging = false;
+        TripperBridge.logStatic("[CALL] Ended: " + reason, "sys");
+        if (callListener != null) {
+            callListener.onCallEnded();
+        }
+    }
+
+    private String getCallAppLabel(String pkg) {
+        if (pkg == null) return "Phone";
+        if (pkg.contains("whatsapp")) return "WhatsApp";
+        if (pkg.contains("telegram")) return "Telegram";
+        return "Phone";
+    }
+
+    private String extractCallerName(Bundle extras, String title, String text) {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                Object personObj = extras.get("android.callPerson");
+                if (personObj instanceof android.app.Person) {
+                    CharSequence n = ((android.app.Person) personObj).getName();
+                    if (n != null && !TextUtils.isEmpty(n)) {
+                        return n.toString().trim();
+                    }
+                }
+                Object peopleObj = extras.get("android.people.list");
+                if (peopleObj instanceof java.util.List) {
+                    for (Object item : (java.util.List<?>) peopleObj) {
+                        if (item instanceof android.app.Person) {
+                            CharSequence n = ((android.app.Person) item).getName();
+                            if (n != null && !TextUtils.isEmpty(n)) {
+                                return n.toString().trim();
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (Throwable ignored) {}
+
+        String t = title != null ? title.trim() : "";
+        String lowerT = t.toLowerCase(java.util.Locale.US);
+        if (!t.isEmpty() && !lowerT.contains("incoming call") && !lowerT.contains("voice call") && !lowerT.contains("video call")) {
+            return t;
+        }
+        String x = text != null ? text.trim() : "";
+        if (!x.isEmpty()) {
+            return x.replaceFirst("(?i)^incoming\\s+(voice\\s+|video\\s+)?call\\s*(from\\s*)?", "").trim();
+        }
+        return !t.isEmpty() ? t : "Unknown caller";
+    }
+
+    private static class BitmapMatchResult {
+        final int hash;
+        final int suggestedOpcode;
+
+        BitmapMatchResult(int hash, int suggestedOpcode) {
+            this.hash = hash;
+            this.suggestedOpcode = suggestedOpcode;
+        }
+    }
+
+    private BitmapMatchResult inspectLargeIcon(Notification notification) {
+        try {
+            android.graphics.Bitmap bmp = null;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && notification.getLargeIcon() != null) {
+                android.graphics.drawable.Drawable d = notification.getLargeIcon().loadDrawable(this);
+                if (d instanceof android.graphics.drawable.BitmapDrawable) {
+                    bmp = ((android.graphics.drawable.BitmapDrawable) d).getBitmap();
+                }
+            }
+            if (bmp == null && notification.extras != null) {
+                Object obj = notification.extras.get(Notification.EXTRA_LARGE_ICON);
+                if (obj instanceof android.graphics.Bitmap) {
+                    bmp = (android.graphics.Bitmap) obj;
+                }
+            }
+            if (bmp == null) return new BitmapMatchResult(0, -1);
+            android.graphics.Bitmap scaled = android.graphics.Bitmap.createScaledBitmap(bmp, 8, 8, true);
+            boolean[] mask = new boolean[64];
+            int hash = 17;
+            for (int y = 0; y < 8; y++) {
+                for (int x = 0; x < 8; x++) {
+                    boolean opaque = android.graphics.Color.alpha(scaled.getPixel(x, y)) > 128;
+                    mask[y * 8 + x] = opaque;
+                    hash = 31 * hash + (opaque ? 1 : 0);
+                }
+            }
+            int learned = NavIconMatcher.lookup(hash);
+            int suggested = learned >= 0 ? learned : NavIconMatcher.classifyAlphaMask8x8(mask);
+            return new BitmapMatchResult(hash, suggested);
+        } catch (Throwable ignored) {
+            return new BitmapMatchResult(0, -1);
         }
     }
 
@@ -281,21 +495,16 @@ public class TurnByTurnService extends NotificationListenerService {
                 float rawVal = Float.parseFloat(numStr);
                 if (unitStr.startsWith("k")) {
                     distanceMeters = Math.round(rawVal * 1000.0f);
-                    distanceUnit = 0x02; // km x 10
-                    distanceValue = Math.round(rawVal * 10.0f);
                 } else if (unitStr.startsWith("mi")) {
                     distanceMeters = Math.round(rawVal * 1609.34f);
-                    distanceUnit = 0x02;
-                    distanceValue = Math.round((distanceMeters / 1000.0f) * 10.0f);
                 } else if (unitStr.startsWith("f") || unitStr.startsWith("p")) {
                     distanceMeters = Math.round(rawVal * 0.3048f);
-                    distanceUnit = 0x01;
-                    distanceValue = distanceMeters;
                 } else {
                     distanceMeters = Math.round(rawVal);
-                    distanceUnit = 0x01;
-                    distanceValue = distanceMeters;
                 }
+                int[] encoded = TripperProtocol.encodeDistance(distanceMeters);
+                distanceValue = ((encoded[0] & 0xFF) << 8) | (encoded[1] & 0xFF);
+                distanceUnit = encoded[2];
             } catch (Exception ignored) {}
         }
 
@@ -317,7 +526,7 @@ public class TurnByTurnService extends NotificationListenerService {
         // 4. Extração de Horário de Chegada (ETA)
         int etaHour = 0xFF;
         int etaMin = 0xFF;
-        Pattern etaPattern = Pattern.compile("\\b([0-2]?[0-9]):([0-5][0-9])\\b");
+        Pattern etaPattern = Pattern.compile("\\b([01]?[0-9]|2[0-3]):([0-5][0-9])\\b");
         Matcher etaMatcher = etaPattern.matcher(subText + " " + text + " " + summary + " " + title + " " + extrasText);
         if (etaMatcher.find()) {
             try {
@@ -345,31 +554,27 @@ public class TurnByTurnService extends NotificationListenerService {
             }
         } else if (isRerouting) {
             iconCode = TripperProtocol.MANEUVER_RE_ROUTING; // 0x1C
-        } else if (fullPrompt.contains("rotat") || fullPrompt.contains("roundabout") || fullPrompt.contains("rótula") || fullPrompt.contains("rotula")) {
-            // Rotatórias Anti-Horárias (Trânsito Brasil / Mão Direita: 0x32 a 0x3A)
-            if (fullPrompt.contains("1ª") || fullPrompt.contains("1a") || fullPrompt.contains("primeira") || fullPrompt.contains("1st") || fullPrompt.contains("saída 1") || fullPrompt.contains("exit 1")) {
-                iconCode = TripperProtocol.MANEUVER_ROUNDABOUT_EXIT_1; // 0x32
-            } else if (fullPrompt.contains("2ª") || fullPrompt.contains("2a") || fullPrompt.contains("segunda") || fullPrompt.contains("2nd") || fullPrompt.contains("saída 2") || fullPrompt.contains("exit 2")) {
-                iconCode = TripperProtocol.MANEUVER_ROUNDABOUT_EXIT_2; // 0x33
-            } else if (fullPrompt.contains("3ª") || fullPrompt.contains("3a") || fullPrompt.contains("terceira") || fullPrompt.contains("3rd") || fullPrompt.contains("saída 3") || fullPrompt.contains("exit 3")) {
-                iconCode = TripperProtocol.MANEUVER_ROUNDABOUT_EXIT_3; // 0x34
-            } else if (fullPrompt.contains("4ª") || fullPrompt.contains("4a") || fullPrompt.contains("quarta") || fullPrompt.contains("4th") || fullPrompt.contains("saída 4") || fullPrompt.contains("exit 4")) {
-                iconCode = TripperProtocol.MANEUVER_ROUNDABOUT_EXIT_4; // 0x35
-            } else if (fullPrompt.contains("5ª") || fullPrompt.contains("5a") || fullPrompt.contains("quinta") || fullPrompt.contains("5th") || fullPrompt.contains("saída 5") || fullPrompt.contains("exit 5")) {
-                iconCode = TripperProtocol.MANEUVER_ROUNDABOUT_EXIT_5; // 0x36
-            } else if (fullPrompt.contains("6ª") || fullPrompt.contains("6a") || fullPrompt.contains("sexta") || fullPrompt.contains("6th") || fullPrompt.contains("saída 6") || fullPrompt.contains("exit 6")) {
-                iconCode = TripperProtocol.MANEUVER_ROUNDABOUT_EXIT_6; // 0x37
-            } else if (fullPrompt.contains("7ª") || fullPrompt.contains("7a") || fullPrompt.contains("sétima") || fullPrompt.contains("7th") || fullPrompt.contains("saída 7") || fullPrompt.contains("exit 7")) {
-                iconCode = TripperProtocol.MANEUVER_ROUNDABOUT_EXIT_7; // 0x38
-            } else if (fullPrompt.contains("8ª") || fullPrompt.contains("8a") || fullPrompt.contains("oitava") || fullPrompt.contains("8th") || fullPrompt.contains("saída 8") || fullPrompt.contains("exit 8")) {
-                iconCode = TripperProtocol.MANEUVER_ROUNDABOUT_EXIT_8; // 0x39
-            } else if (fullPrompt.contains("9ª") || fullPrompt.contains("9a") || fullPrompt.contains("nona") || fullPrompt.contains("9th") || fullPrompt.contains("saída 9") || fullPrompt.contains("exit 9")) {
-                iconCode = TripperProtocol.MANEUVER_ROUNDABOUT_EXIT_9; // 0x3A
-            } else {
-                iconCode = TripperProtocol.MANEUVER_ROUNDABOUT_CCW_BASE; // 0x31 base anti-horária
+        } else if (fullPrompt.contains("rotat") || fullPrompt.contains("roundabout") || fullPrompt.contains("rótula") || fullPrompt.contains("rotula") || fullPrompt.contains("circle") || fullPrompt.contains("chowk")) {
+            // Supports CW (India / left-hand traffic: 0x0B..0x13) and CCW (right-hand traffic: 0x32..0x3A)
+            int exitNum = parseRoundaboutExitNumber(fullPrompt);
+            iconCode = TripperProtocol.getRoundaboutExitOpcode(exitNum, leftHandTraffic);
+        } else if (fullPrompt.contains("retorno") || fullPrompt.contains("u-turn") || fullPrompt.contains("uturn")) {
+            iconCode = TripperProtocol.getUTurnOpcode(leftHandTraffic);
+        } else if (fullPrompt.contains("service road")) {
+            iconCode = fullPrompt.contains("left") ? TripperProtocol.MANEUVER_EXIT_LEFT : TripperProtocol.MANEUVER_EXIT_RIGHT;
+            if (nextIconCode == TripperProtocol.NEXT_NONE) {
+                nextIconCode = fullPrompt.contains("left") ? TripperProtocol.NEXT_KEEP_LEFT : TripperProtocol.NEXT_KEEP_RIGHT;
             }
-        } else if (fullPrompt.contains("retorno") || fullPrompt.contains("u-turn")) {
-            iconCode = TripperProtocol.MANEUVER_UTURN_CCW; // 0x3D
+        } else if (fullPrompt.contains("flyover") || fullPrompt.contains("overbridge") || fullPrompt.contains("underpass")) {
+            if (fullPrompt.contains("left")) {
+                iconCode = TripperProtocol.MANEUVER_KEEP_LEFT;
+                if (nextIconCode == TripperProtocol.NEXT_NONE) nextIconCode = TripperProtocol.NEXT_KEEP_LEFT;
+            } else if (fullPrompt.contains("right")) {
+                iconCode = TripperProtocol.MANEUVER_KEEP_RIGHT;
+                if (nextIconCode == TripperProtocol.NEXT_NONE) nextIconCode = TripperProtocol.NEXT_KEEP_RIGHT;
+            } else {
+                iconCode = TripperProtocol.MANEUVER_STRAIGHT;
+            }
         } else if (fullPrompt.contains("esquerda") || fullPrompt.contains("left")) {
             if (fullPrompt.contains("acentuada") || fullPrompt.contains("fechada") || fullPrompt.contains("sharp")) {
                 iconCode = TripperProtocol.MANEUVER_SHARP_LEFT; // 0x16
@@ -407,29 +612,45 @@ public class TurnByTurnService extends NotificationListenerService {
         return new NavStep(iconCode, distanceValue, distanceUnit, distanceMeters, nextIconCode, etaHour, etaMin, title, text);
     }
 
+    private static int parseRoundaboutExitNumber(String text) {
+        if (text.contains("1ª") || text.contains("1a") || text.contains("primeira") || text.contains("1st") || text.contains("saída 1") || text.contains("exit 1")) return 1;
+        if (text.contains("2ª") || text.contains("2a") || text.contains("segunda") || text.contains("2nd") || text.contains("saída 2") || text.contains("exit 2")) return 2;
+        if (text.contains("3ª") || text.contains("3a") || text.contains("terceira") || text.contains("3rd") || text.contains("saída 3") || text.contains("exit 3")) return 3;
+        if (text.contains("4ª") || text.contains("4a") || text.contains("quarta") || text.contains("4th") || text.contains("saída 4") || text.contains("exit 4")) return 4;
+        if (text.contains("5ª") || text.contains("5a") || text.contains("quinta") || text.contains("5th") || text.contains("saída 5") || text.contains("exit 5")) return 5;
+        if (text.contains("6ª") || text.contains("6a") || text.contains("sexta") || text.contains("6th") || text.contains("saída 6") || text.contains("exit 6")) return 6;
+        if (text.contains("7ª") || text.contains("7a") || text.contains("sétima") || text.contains("7th") || text.contains("saída 7") || text.contains("exit 7")) return 7;
+        if (text.contains("8ª") || text.contains("8a") || text.contains("oitava") || text.contains("8th") || text.contains("saída 8") || text.contains("exit 8")) return 8;
+        if (text.contains("9ª") || text.contains("9a") || text.contains("nona") || text.contains("9th") || text.contains("saída 9") || text.contains("exit 9")) return 9;
+        return 0;
+    }
+
     /**
      * Simula instruções de navegação para teste imediato de bancada / garagem no painel da moto.
      * Alterna ciclicamente entre manobras reais e volta ao velocímetro.
      */
     public static void simulateNextStep() {
-        simulationStepIndex = (simulationStepIndex + 1) % 5;
+        simulationStepIndex = (simulationStepIndex + 1) % 6;
         NavStep step;
         switch (simulationStepIndex) {
             case 1:
-                step = parseNavigation("In 450 m", "Turn right onto MG Road", "18:45", "", "");
+                step = parseNavigation("In 600 m", "Continue onto flyover", "18:42", "", "");
                 break;
             case 2:
-                step = parseNavigation("In 120 m", "At the roundabout take the 2nd exit", "18:45", "", "");
+                step = parseNavigation("In 350 m", "Keep left onto service road", "18:43", "", "");
                 break;
             case 3:
-                step = parseNavigation("In 35 m", "Sharp left onto FC Road", "18:46", "", "");
+                step = parseNavigation("In 180 m", "At the chowk take the 2nd exit", "18:45", "", "");
                 break;
             case 4:
-                step = parseNavigation("You have arrived", "Destination on the right", "18:47", "", "");
+                step = parseNavigation("In 80 m", "Turn right - speed camera ahead", "18:46", "", "");
+                break;
+            case 5:
+                step = parseNavigation("You have arrived", "Destination on the left", "18:47", "", "");
                 break;
             default:
                 lastActiveStep = null;
-                TripperBridge.logStatic("🧪 [Test] Test route finished. Back to speedometer.", "sys");
+                TripperBridge.logStatic("🧪 [Test] Demo India route finished. Back to cruise mode.", "sys");
                 if (activeListener != null) {
                     activeListener.onNavigationFinished();
                 }
@@ -438,7 +659,7 @@ public class TurnByTurnService extends NotificationListenerService {
 
         if (step != null) {
             lastActiveStep = step;
-            TripperBridge.logStatic("🧪 [Test] Step " + simulationStepIndex + ": " + 
+            TripperBridge.logStatic("🧪 [Test] Step " + simulationStepIndex + ": " +
                 TripperProtocol.getIconName(step.iconCode) + " a " + step.distanceValue + (step.distanceUnit == 0x02 ? "00m" : "m"), "tx");
             if (activeListener != null) {
                 activeListener.onNavStepUpdated(step);

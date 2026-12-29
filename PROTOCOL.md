@@ -195,19 +195,19 @@ OpenTripper includes a built-in **Icon Explorer (Fuzzer)**:
 
 OpenTripper converts notification strings from Waze and Google Maps into Tripper Pod opcodes via its heuristic engine (`TurnByTurnService`):
 
-| Pattern Detected in Notification Text | Hex Opcode | Next Maneuver [7] | Displayed Icon |
+| Pattern Detected in Notification Text | Left-Hand (CW / India) | Right-Hand (CCW / Brazil) | Displayed Icon |
 |---|---|---|---|
-| `"roundabout"` / `"rotatória"` + `"1st"` / `"1ª"` / `"exit 1"` | `0x32` | `0x32` | Roundabout - 1st Exit (Counter-Clockwise / Brazil) |
-| `"roundabout"` / `"rotatória"` + `"2nd"` / `"2ª"` / `"exit 2"` | `0x33` | `0x33` | Roundabout - 2nd Exit |
-| `"roundabout"` / `"rotatória"` + `"3rd"` / `"3ª"` / `"exit 3"` | `0x34` | `0x34` | Roundabout - 3rd Exit |
-| `"roundabout"` / `"rotatória"` + `"4th"` / `"4ª"` / `"exit 4"` | `0x35` | `0x35` | Roundabout - 4th Exit |
-| `"roundabout"` / `"rotatória"` + `"5th"` / `"5ª"` / `"exit 5"` | `0x36` | `0x36` | Roundabout - 5th Exit |
-| `"roundabout"` / `"rotatória"` + `"6th"` / `"6ª"` / `"exit 6"` | `0x37` | `0x37` | Roundabout - 6th Exit |
-| `"roundabout"` / `"rotatória"` + `"7th"` / `"7ª"` / `"exit 7"` | `0x38` | `0x38` | Roundabout - 7th Exit |
-| `"roundabout"` / `"rotatória"` + `"8th"` / `"8ª"` / `"exit 8"` | `0x39` | `0x39` | Roundabout - 8th Exit |
-| `"roundabout"` / `"rotatória"` + `"9th"` / `"9ª"` / `"exit 9"` | `0x3A` | `0x3A` | Roundabout - 9th Exit |
-| `"roundabout"` generic base | `0x31` | `0x31` | Roundabout Base (Counter-Clockwise) |
-| `"u-turn"`, `"retorno"` | `0x3D` | `0x3D` | U-Turn (Counter-Clockwise) |
+| `"roundabout"` / `"rotatória"` + `"1st"` / `"1ª"` / `"exit 1"` | `0x0B` | `0x32` | Roundabout - 1st Exit |
+| `"roundabout"` / `"rotatória"` + `"2nd"` / `"2ª"` / `"exit 2"` | `0x0C` | `0x33` | Roundabout - 2nd Exit |
+| `"roundabout"` / `"rotatória"` + `"3rd"` / `"3ª"` / `"exit 3"` | `0x0D` | `0x34` | Roundabout - 3rd Exit |
+| `"roundabout"` / `"rotatória"` + `"4th"` / `"4ª"` / `"exit 4"` | `0x0E` | `0x35` | Roundabout - 4th Exit |
+| `"roundabout"` / `"rotatória"` + `"5th"` / `"5ª"` / `"exit 5"` | `0x0F` | `0x36` | Roundabout - 5th Exit |
+| `"roundabout"` / `"rotatória"` + `"6th"` / `"6ª"` / `"exit 6"` | `0x10` | `0x37` | Roundabout - 6th Exit |
+| `"roundabout"` / `"rotatória"` + `"7th"` / `"7ª"` / `"exit 7"` | `0x11` | `0x38` | Roundabout - 7th Exit |
+| `"roundabout"` / `"rotatória"` + `"8th"` / `"8ª"` / `"exit 8"` | `0x12` | `0x39` | Roundabout - 8th Exit |
+| `"roundabout"` / `"rotatória"` + `"9th"` / `"9ª"` / `"exit 9"` | `0x13` | `0x3A` | Roundabout - 9th Exit |
+| `"roundabout"` generic base | `0x0A` | `0x31` | Roundabout Base |
+| `"u-turn"`, `"retorno"` | `0x1A` | `0x3D` | U-Turn |
 | `"sharp left"`, `"curva acentuada à esquerda"` | `0x16` | `0x16` | Sharp Left |
 | `"sharp right"`, `"curva acentuada à direita"` | `0x17` | `0x17` | Sharp Right |
 | `"slight left"`, `"curva suave à esquerda"` | `0x18` | `0x18` | Slight Left |

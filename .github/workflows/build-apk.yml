@@ -27,14 +27,14 @@ jobs:
         with:
           gradle-version: '8.5'
 
-      - name: Compilar APK (assembleDebug)
+      - name: Build Release APK (assembleRelease)
         run: |
-          gradle assembleDebug --stacktrace
+          gradle assembleRelease --stacktrace
 
-      - name: Renomear APK
+      - name: Rename APK
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk opentripper-v0.5.4.apk
-          cp app/build/outputs/apk/debug/app-debug.apk opentripper.apk
+          cp app/build/outputs/apk/release/app-release.apk opentripper-v0.7.0.apk
+          cp app/build/outputs/apk/release/app-release.apk opentripper.apk
           ls -la opentripper*.apk
 
       - name: Upload Artifact
@@ -43,19 +43,21 @@ jobs:
           name: opentripper-apk
           path: opentripper.apk
 
-      - name: Criar Release no GitHub
+      - name: Create GitHub Release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release delete v0.5.4 --yes || true
-          cat << 'EOF' > release_notes.md
-          ### Novidades do OpenTripper v0.5.4:
-          - ⚡ **Zero Travamentos & Fim do Alerta de Cache:** Desativada completamente a escrita contínua de logs em disco e o reprocessamento pesado na interface. O app agora roda leve e fluido com celular no bolso.
-          - 📄 **Logs Sob Demanda:** Logs agora são gerados apenas se você tocar no botão "📄 Gerar Relatório de Logs", com buffer em memória limitado a 30 eventos.
-          - 🧹 **Remoção do Explorador de Ícones:** Tela de Dispositivo limpa e simplificada, focada apenas na conexão, sincronização e configurações úteis.
-          - 🗺️ **Google Maps 100% Funcional:** Navegação curva a curva nativa testada e aprovada no painel da Royal Enfield Hunter 350.
-          - 🔗 **Download Direto:** `https://github.com/OSolerHugo/opentripper/releases/latest/download/opentripper.apk`
+          gh release delete v0.7.0 --yes || true
+          cat << EOF > release_notes.md
+          ### What's new in OpenTripper v0.7.0:
+          - **Offline GPX Track Follower & 1x/5x Desk Replay:** Import \`.gpx\` routes or replay the built-in India demo loop with true next-next turn preview in \`byte [7]\`.
+          - **Offline Speed Cameras (\`0x3C\`):** Pin current GPS camera or import CSV (\`lat,lon,limit,name\`) with 350 m TTS & pod alerts.
+          - **Bitmap Turn-Arrow Matcher (\`NavIconMatcher\`):** Learned hash table + 8x8 symmetry fallback for Google Maps icons.
+          - **Crash Detection Upgrade:** Sustained 3 s stillness confirmation after impact + live Google Maps location link in SOS SMS.
+          - **Bottom Line \`TIME_LEFT\`, Editable Tank/km/L, Persisted Ride History.**
+          - **Samsung S25+ Home Screen Widget**, **Saved Bike Profiles**, and **JSON Settings Backup/Restore**.
+          - Download: \`https://github.com/${{ github.repository }}/releases/latest/download/opentripper.apk\`
           EOF
-          gh release create v0.5.4 opentripper-v0.5.4.apk opentripper.apk \
-            --title "OpenTripper v0.5.4 - Performance Optimization & UI Cleanup" \
+          gh release create v0.7.0 opentripper-v0.7.0.apk opentripper.apk \
+            --title "OpenTripper v0.7.0 - GPX Offline, Speed Cameras & Widget" \
             --notes-file release_notes.md

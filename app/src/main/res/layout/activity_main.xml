@@ -150,6 +150,30 @@
                     android:textStyle="bold"
                     android:letterSpacing="0.05" />
 
+                <TextView
+                    android:id="@+id/tvCallerBanner"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:background="#1E3A5F"
+                    android:padding="10dp"
+                    android:textColor="#00C2D9"
+                    android:textSize="14sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/tvAlertBanner"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:background="#3A1E1E"
+                    android:padding="8dp"
+                    android:textColor="#F5A623"
+                    android:textSize="12sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
+
                 <!-- Mostrador Circular (Simulador Tripper Pod) -->
                 <LinearLayout
                     android:layout_width="260dp"
@@ -431,9 +455,138 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="10dp"
                         android:backgroundTint="#00C2D9"
-                        android:text="🧪 Test a turn on the pod"
+                        android:text="🧪 Test India route step on pod"
                         android:textColor="#0A0E17"
                         android:textStyle="bold" />
+
+                    <Button
+                        android:id="@+id/btnTestCall"
+                        style="?android:attr/buttonStyleSmall"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:backgroundTint="#1E3A5F"
+                        android:text="📞 Test incoming call (Caller Name TTS)"
+                        android:textColor="#E8EDF3" />
+                </LinearLayout>
+
+                <!-- Ride Summary & GPX Export -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_card"
+                    android:padding="14dp"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="LAST RIDE &amp; GPX EXPORT"
+                        android:textColor="#8B9BB4"
+                        android:textSize="10sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvLastRideSummary"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:text="No rides recorded yet"
+                        android:textColor="#E8EDF3"
+                        android:textSize="11sp" />
+
+                    <Button
+                        android:id="@+id/btnShareGpx"
+                        style="?android:attr/buttonStyleSmall"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:backgroundTint="#232F42"
+                        android:text="📤 Export current/last ride GPX"
+                        android:textColor="#E8EDF3" />
+                </LinearLayout>
+
+                <!-- Offline GPX Track Follower & Desk Replay -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_card"
+                    android:padding="14dp"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="OFFLINE GPX ROUTE &amp; DESK REPLAY"
+                        android:textColor="#00C2D9"
+                        android:textSize="10sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvGpxStatus"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="No GPX loaded (uses byte [7] next-next preview)"
+                        android:textColor="#8B9BB4"
+                        android:textSize="11sp" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:orientation="horizontal">
+                        <Button android:id="@+id/btnImportGpx" style="?android:attr/buttonStyleSmall" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="📂 Import GPX" />
+                        <Button android:id="@+id/btnStopGpx" style="?android:attr/buttonStyleSmall" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="⏹ Stop" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:orientation="horizontal">
+                        <Button android:id="@+id/btnReplay1x" style="?android:attr/buttonStyleSmall" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="▶ Replay 1x" />
+                        <Button android:id="@+id/btnReplay5x" style="?android:attr/buttonStyleSmall" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="⏩ Replay 5x" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- Offline Speed Cameras -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_card"
+                    android:padding="14dp"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="OFFLINE SPEED CAMERAS (0x3C)"
+                        android:textColor="#00C2D9"
+                        android:textSize="10sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvCameraCount"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="Saved cameras: 0 (CSV: lat,lon,limit,name)"
+                        android:textColor="#8B9BB4"
+                        android:textSize="11sp" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:orientation="horizontal">
+                        <Button android:id="@+id/btnPinCamera" style="?android:attr/buttonStyleSmall" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="📍 Pin here" />
+                        <Button android:id="@+id/btnImportCameras" style="?android:attr/buttonStyleSmall" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="📂 CSV" />
+                        <Button android:id="@+id/btnClearCameras" style="?android:attr/buttonStyleSmall" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="🗑 Clear" />
+                    </LinearLayout>
                 </LinearLayout>
 
                 <TextView
@@ -602,10 +755,119 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:text="360° compass"
+                            android:text="Compass"
                             android:textColor="#E8EDF3"
-                            android:textSize="13sp" />
+                            android:textSize="12sp" />
+
+                        <RadioButton
+                            android:id="@+id/rbFuelRange"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="Fuel Range"
+                            android:textColor="#E8EDF3"
+                            android:textSize="12sp" />
                     </RadioGroup>
+                </LinearLayout>
+
+                <!-- Hunter 350 Fuel & Maintenance -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:background="@drawable/bg_card"
+                    android:padding="14dp"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="HUNTER 350 FUEL &amp; MAINTENANCE"
+                        android:textColor="#00C2D9"
+                        android:textSize="10sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvFuelRange"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:text="Est. fuel range: ~468 km (13 L @ 36 km/L)"
+                        android:textColor="#22C785"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvChainRemaining"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="Chain lube due in: 500 km"
+                        android:textColor="#E8EDF3"
+                        android:textSize="12sp" />
+
+                    <TextView
+                        android:id="@+id/tvServiceRemaining"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="Next service due in: 5000 km"
+                        android:textColor="#E8EDF3"
+                        android:textSize="12sp" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:orientation="horizontal">
+
+                        <Button
+                            android:id="@+id/btnRefillTank"
+                            style="?android:attr/buttonStyleSmall"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="⛽ Refill" />
+
+                        <Button
+                            android:id="@+id/btnChainLubed"
+                            style="?android:attr/buttonStyleSmall"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="⛓️ Lube" />
+
+                        <Button
+                            android:id="@+id/btnServiced"
+                            style="?android:attr/buttonStyleSmall"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="🔧 Service" />
+                    </LinearLayout>
+
+                    <Button
+                        android:id="@+id/btnResetTrip"
+                        style="?android:attr/buttonStyleSmall"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:backgroundTint="#232F42"
+                        android:text="↺ Reset session trip"
+                        android:textColor="#E8EDF3" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Tank L:" android:textColor="#8B9BB4" android:textSize="11sp" />
+                        <EditText android:id="@+id/etTankLiters" android:layout_width="54dp" android:layout_height="wrap_content" android:layout_marginStart="4dp" android:background="#0A0E17" android:inputType="numberDecimal" android:padding="4dp" android:text="13" android:textColor="#22C785" android:textSize="12sp" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:text="km/L:" android:textColor="#8B9BB4" android:textSize="11sp" />
+                        <EditText android:id="@+id/etAvgKmpl" android:layout_width="54dp" android:layout_height="wrap_content" android:layout_marginStart="4dp" android:background="#0A0E17" android:inputType="numberDecimal" android:padding="4dp" android:text="36" android:textColor="#22C785" android:textSize="12sp" />
+                        <Button android:id="@+id/btnSaveFuelSpec" style="?android:attr/buttonStyleSmall" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="6dp" android:text="Save" />
+                    </LinearLayout>
                 </LinearLayout>
 
             </LinearLayout>
@@ -659,6 +921,16 @@
                         android:textColor="#E8EDF3"
                         android:textSize="12sp" />
 
+                    <CheckBox
+                        android:id="@+id/cbLeftHandTraffic"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:checked="true"
+                        android:text="Left-hand traffic (CW roundabouts / India)"
+                        android:textColor="#E8EDF3"
+                        android:textSize="12sp" />
+
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -693,6 +965,212 @@
                         android:backgroundTint="#232F42"
                         android:text="🗑️ Forget device / reset pairing"
                         android:textColor="#E8EDF3" />
+                </LinearLayout>
+
+                <!-- Display Settings (Point 1) -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_card"
+                    android:padding="12dp"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="DISPLAY &amp; POD SETTINGS"
+                        android:textColor="#00C2D9"
+                        android:textSize="10sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:text="Day / Night Mode (byte [6]):"
+                        android:textColor="#8B9BB4"
+                        android:textSize="11sp" />
+
+                    <RadioGroup
+                        android:id="@+id/rgNightMode"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
+                        <RadioButton android:id="@+id/rbNightAuto" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Auto" android:textColor="#E8EDF3" android:textSize="12sp" android:checked="true" />
+                        <RadioButton android:id="@+id/rbNightDay" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Day" android:textColor="#E8EDF3" android:textSize="12sp" />
+                        <RadioButton android:id="@+id/rbNightDark" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Night" android:textColor="#E8EDF3" android:textSize="12sp" />
+                    </RadioGroup>
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:text="Bottom Line (bytes [11..13]):"
+                        android:textColor="#8B9BB4"
+                        android:textSize="11sp" />
+
+                    <RadioGroup
+                        android:id="@+id/rgBottomLine"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
+                        <RadioButton android:id="@+id/rbBottomEta" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="ETA" android:textColor="#E8EDF3" android:textSize="11sp" android:checked="true" />
+                        <RadioButton android:id="@+id/rbBottomTimeLeft" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Left" android:textColor="#E8EDF3" android:textSize="11sp" />
+                        <RadioButton android:id="@+id/rbBottomTrip" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Trip" android:textColor="#E8EDF3" android:textSize="11sp" />
+                        <RadioButton android:id="@+id/rbBottomBlank" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Blank" android:textColor="#E8EDF3" android:textSize="11sp" />
+                    </RadioGroup>
+
+                    <CheckBox android:id="@+id/cbHighwayLed" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Highway LED ring (300m -> 25m instead of 95m -> 10m)" android:textColor="#E8EDF3" android:textSize="12sp" />
+                    <CheckBox android:id="@+id/cbSecondaryIcon" android:layout_width="match_parent" android:layout_height="wrap_content" android:checked="true" android:text="Show secondary icon (lane / speed camera in byte [7])" android:textColor="#E8EDF3" android:textSize="12sp" />
+                    <CheckBox android:id="@+id/cbClock12h" android:layout_width="match_parent" android:layout_height="wrap_content" android:checked="true" android:text="12-hour clock format in UI &amp; ETA" android:textColor="#E8EDF3" android:textSize="12sp" />
+                </LinearLayout>
+
+                <!-- Alerts & Safety (Point 1 & 3) -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_card"
+                    android:padding="12dp"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="ALERTS, CALLER NAME &amp; SAFETY"
+                        android:textColor="#00C2D9"
+                        android:textSize="10sp"
+                        android:textStyle="bold" />
+
+                    <CheckBox android:id="@+id/cbAutoCallAlerts" android:layout_width="match_parent" android:layout_height="wrap_content" android:checked="true" android:text="Auto call alerts (0x40 0x05 icon + Caller Name TTS)" android:textColor="#E8EDF3" android:textSize="12sp" />
+                    <CheckBox android:id="@+id/cbVoiceAlerts" android:layout_width="match_parent" android:layout_height="wrap_content" android:checked="true" android:text="Helmet voice cues (TTS: caller, turns, radar, speed)" android:textColor="#E8EDF3" android:textSize="12sp" />
+                    <CheckBox android:id="@+id/cbLowBatteryAlert" android:layout_width="match_parent" android:layout_height="wrap_content" android:checked="true" android:text="Low phone battery alert (0x44 when below 15%)" android:textColor="#E8EDF3" android:textSize="12sp" />
+                    <CheckBox android:id="@+id/cbLostGpsAlert" android:layout_width="match_parent" android:layout_height="wrap_content" android:checked="true" android:text="Lost GPS alert (0x42 when signal drops &gt; 12s)" android:textColor="#E8EDF3" android:textSize="12sp" />
+
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:gravity="center_vertical" android:orientation="horizontal">
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Overspeed (km/h):" android:textColor="#E8EDF3" android:textSize="12sp" />
+                        <EditText android:id="@+id/etOverspeedLimit" android:layout_width="70dp" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:background="#0A0E17" android:inputType="number" android:padding="6dp" android:text="80" android:textColor="#22C785" android:textSize="13sp" />
+                        <Button android:id="@+id/btnSaveSafety" style="?android:attr/buttonStyleSmall" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:text="Save" />
+                    </LinearLayout>
+
+                    <CheckBox android:id="@+id/cbCrashDetection" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="Crash / impact detection SOS (off by default)" android:textColor="#F5A623" android:textSize="12sp" />
+                    <EditText android:id="@+id/etEmergencyContact" android:layout_width="match_parent" android:layout_height="wrap_content" android:background="#0A0E17" android:hint="Emergency phone number (for SOS SMS)" android:inputType="phone" android:padding="8dp" android:textColor="#E8EDF3" android:textColorHint="#50607A" android:textSize="12sp" />
+                </LinearLayout>
+
+                <!-- Samsung S25+ / One UI Setup -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_card"
+                    android:padding="12dp"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="SAMSUNG S25+ / ONE UI STABILITY"
+                        android:textColor="#00C2D9"
+                        android:textSize="10sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvDeviceHint"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="Set Battery to Unrestricted and exclude OpenTripper from Sleeping / Deep sleeping apps."
+                        android:textColor="#8B9BB4"
+                        android:textSize="11sp" />
+
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="horizontal">
+                        <Button android:id="@+id/btnBatterySetup" style="?android:attr/buttonStyleSmall" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginEnd="4dp" android:text="🔋 Battery setup" />
+                        <Button android:id="@+id/btnCompanionPair" style="?android:attr/buttonStyleSmall" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="4dp" android:text="📲 Pair Companion" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- Saved Bike Profiles -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_card"
+                    android:padding="12dp"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="SAVED BIKE PROFILES"
+                        android:textColor="#00C2D9"
+                        android:textSize="10sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvActiveProfile"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="Active: Hunter 350"
+                        android:textColor="#E8EDF3"
+                        android:textSize="12sp" />
+
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:orientation="horizontal">
+                        <Button android:id="@+id/btnSwitchProfile" style="?android:attr/buttonStyleSmall" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Switch" />
+                        <Button android:id="@+id/btnAddProfile" style="?android:attr/buttonStyleSmall" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="+ Save current" />
+                        <Button android:id="@+id/btnDeleteProfile" style="?android:attr/buttonStyleSmall" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Delete" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- Settings Backup & Restore -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_card"
+                    android:padding="12dp"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="SETTINGS BACKUP &amp; RESTORE (JSON)"
+                        android:textColor="#00C2D9"
+                        android:textSize="10sp"
+                        android:textStyle="bold" />
+
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:orientation="horizontal">
+                        <Button android:id="@+id/btnExportBackup" style="?android:attr/buttonStyleSmall" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="📤 Export JSON" />
+                        <Button android:id="@+id/btnImportBackup" style="?android:attr/buttonStyleSmall" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="📥 Import JSON" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- Developer Mode & Hidden Icon Fuzzer -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_card"
+                    android:padding="12dp"
+                    android:orientation="vertical">
+
+                    <CheckBox android:id="@+id/cbDeveloperMode" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Developer mode (show opcode icon fuzzer)" android:textColor="#8B9BB4" android:textSize="12sp" />
+
+                    <LinearLayout android:id="@+id/llDevFuzzer" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="vertical" android:visibility="gone">
+                        <TextView android:id="@+id/tvFuzzerOpcode" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Opcode: 0x1F (Unmapped)" android:textColor="#00C2D9" android:textSize="12sp" android:fontFamily="monospace" />
+                        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:orientation="horizontal">
+                            <Button android:id="@+id/btnFuzzPrev" style="?android:attr/buttonStyleSmall" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="◀ Prev" />
+                            <Button android:id="@+id/btnFuzzSend" style="?android:attr/buttonStyleSmall" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Send" />
+                            <Button android:id="@+id/btnFuzzNext" style="?android:attr/buttonStyleSmall" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Next ▶" />
+                        </LinearLayout>
+                        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:orientation="horizontal">
+                            <Button android:id="@+id/btnFuzzJump1F" style="?android:attr/buttonStyleSmall" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="0x1F" />
+                            <Button android:id="@+id/btnFuzzJump3F" style="?android:attr/buttonStyleSmall" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="0x3F" />
+                            <Button android:id="@+id/btnFuzzJump46" style="?android:attr/buttonStyleSmall" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="0x46" />
+                            <Button android:id="@+id/btnFuzzLog" style="?android:attr/buttonStyleSmall" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="📝 Log" />
+                        </LinearLayout>
+                    </LinearLayout>
                 </LinearLayout>
 
                 <!-- Console de Diagnóstico & Logs Sob Demanda -->
@@ -787,7 +1265,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
-                        android:text="OpenTripper v0.5.0 • GitHub Open Source"
+                        android:text="OpenTripper v0.7.0 • GitHub Open Source"
                         android:textColor="#00C2D9"
                         android:textSize="10sp" />
                 </LinearLayout>

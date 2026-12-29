@@ -25,7 +25,9 @@ public final class TripperProtocol {
     public static final int MANEUVER_OFFRAMP_RIGHT = 0x07;      // Saída/Rampa Direita
     public static final int MANEUVER_OFFRAMP_LEFT = 0x08;       // Saída/Rampa Esquerda
     public static final int MANEUVER_STRAIGHT = 0x09;           // Seguir em Frente
-    public static final int MANEUVER_ROUNDABOUT_CW_BASE = 0x0A; // Rotatória Horária (Mão inglesa)
+    public static final int MANEUVER_ROUNDABOUT_CW_BASE = 0x0A; // Rotatória Horária (Mão inglesa / Índia)
+    public static final int MANEUVER_ROUNDABOUT_CW_EXIT_1 = 0x0B;
+    public static final int MANEUVER_ROUNDABOUT_CW_EXIT_9 = 0x13;
     public static final int MANEUVER_TURN_LEFT = 0x14;          // Virar à Esquerda (90°)
     public static final int MANEUVER_TURN_RIGHT = 0x15;         // Virar à Direita (90°)
     public static final int MANEUVER_SHARP_LEFT = 0x16;         // Curva Acentuada à Esquerda
@@ -55,6 +57,8 @@ public final class TripperProtocol {
     public static final int MANEUVER_UTURN_CCW = 0x3D;          // Retorno Anti-Horário (Brasil / Mão direita)
     public static final int MANEUVER_FERRY = 0x3E;              // Balsa (Barco)
     public static final int SCREEN_COMPASS = 0x41;              // Tela Especial da Bússola
+    public static final int SYSTEM_NO_GPS = 0x42;               // Sem GPS / Sem Dados
+    public static final int SYSTEM_LOW_BATTERY = 0x44;          // Bateria fraca do celular
     public static final int MANEUVER_ROUTE_STARTED = 0x45;      // Tela Grande de "Rota Iniciada"
     public static final int NEXT_NONE = 0xFF;                   // Sem próxima manobra secundária
 
@@ -134,11 +138,36 @@ public final class TripperProtocol {
     }
 
     /**
+     * Returns the roundabout exit icon opcode for left-hand traffic (CW: 0x0B..0x13)
+     * or right-hand traffic (CCW: 0x32..0x3A).
+     */
+    public static int getRoundaboutExitOpcode(int exitNumber, boolean clockwise) {
+        if (exitNumber < 1 || exitNumber > 9) {
+            return clockwise ? MANEUVER_ROUNDABOUT_CW_BASE : MANEUVER_ROUNDABOUT_CCW_BASE;
+        }
+        return (clockwise ? MANEUVER_ROUNDABOUT_CW_EXIT_1 : MANEUVER_ROUNDABOUT_EXIT_1) + (exitNumber - 1);
+    }
+
+    /** Returns the U-turn icon opcode for left-hand (CW) or right-hand (CCW) traffic. */
+    public static int getUTurnOpcode(boolean clockwise) {
+        return clockwise ? MANEUVER_UTURN_CW : MANEUVER_UTURN_CCW;
+    }
+
+    /** Converts compass degrees (0..360) to cardinal direction string in English. */
+    public static String headingToCompassName(float degrees) {
+        float normalized = ((degrees % 360f) + 360f) % 360f;
+        String[] directions = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
+        int idx = Math.round(normalized / 45.0f) % 8;
+        return directions[idx];
+    }
+
+    /**
      * Mapeia um ângulo de bússola em graus (0° = Norte) para os setores discretos
      * esperados pelo hardware do Tripper Pod no byte [14].
      */
     public static byte bearingToDirection(float bearing) {
-        int sector = (int) (((bearing + 22.5f) % 360f) / 45f);
+        float normalized = ((bearing % 360f) + 360f) % 360f;
+        int sector = (int) (((normalized + 22.5f) % 360f) / 45f);
         sector = Math.max(0, Math.min(7, sector));
         switch (sector) {
             case 0: return (byte) 0x10; // N
@@ -178,14 +207,57 @@ public final class TripperProtocol {
      * O aro acende progressivamente conforme a moto se aproxima da curva.
      */
     public static int distanceIntensity(int meters, boolean night) {
+        return distanceIntensity(meters, night, false);
+    }
+
+    public static int distanceIntensity(int meters, boolean night, boolean highwayMode) {
         int v;
-        if (meters <= 10) v = 0x50;
-        else if (meters <= 20) v = 0x40;
-        else if (meters <= 45) v = 0x30;
-        else if (meters <= 70) v = 0x20;
-        else if (meters <= 95) v = 0x10;
-        else v = 0x00;
+        if (highwayMode) {
+            if (meters <= 25) v = 0x50;
+            else if (meters <= 60) v = 0x40;
+            else if (meters <= 120) v = 0x30;
+            else if (meters <= 200) v = 0x20;
+            else if (meters <= 300) v = 0x10;
+            else v = 0x00;
+        } else {
+            if (meters <= 10) v = 0x50;
+            else if (meters <= 20) v = 0x40;
+            else if (meters <= 45) v = 0x30;
+            else if (meters <= 70) v = 0x20;
+            else if (meters <= 95) v = 0x10;
+            else v = 0x00;
+        }
         return v + (night ? 1 : 0);
+    }
+
+    /**
+     * Resolves day/night theme:
+     * - "DAY" -> false, "NIGHT" -> true
+     * - "AUTO" -> ambientLux < 15 (if >= 0) OR India solar window 18:30..06:00
+     */
+    public static boolean resolveNightMode(String mode, float ambientLux, int hour24, int minute) {
+        if ("NIGHT".equalsIgnoreCase(mode)) return true;
+        if ("DAY".equalsIgnoreCase(mode)) return false;
+        if (ambientLux >= 0.0f) {
+            return ambientLux < 15.0f;
+        }
+        int mins = hour24 * 60 + minute;
+        return mins >= (18 * 60 + 30) || mins < (6 * 60);
+    }
+
+    public static boolean isNightTimeNow(String mode, float ambientLux) {
+        Calendar now = Calendar.getInstance();
+        return resolveNightMode(mode, ambientLux, now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE));
+    }
+
+    public static String formatClockTime(int hour24, int minute, boolean use12Hour) {
+        if (!use12Hour) {
+            return String.format(Locale.US, "%02d:%02d", hour24, minute);
+        }
+        String ampm = hour24 >= 12 ? "PM" : "AM";
+        int h12 = hour24 % 12;
+        if (h12 == 0) h12 = 12;
+        return String.format(Locale.US, "%d:%02d %s", h12, minute, ampm);
     }
 
     /**
@@ -231,6 +303,12 @@ public final class TripperProtocol {
      * Pacote de Navegação Completo com intensidade, próxima manobra e ETA
      */
     public static byte[] buildNavFullPacket(int iconCode, int distanceVal, int distanceUnit, int byte6Intensity, int nextIconCode, int etaHour, int etaMinute) {
+        return buildNavFullPacket(iconCode, distanceVal, distanceUnit, byte6Intensity, nextIconCode, etaHour, etaMinute, "ETA", 0.0f);
+    }
+
+    public static byte[] buildNavFullPacket(int iconCode, int distanceVal, int distanceUnit, int byte6Intensity,
+                                            int nextIconCode, int etaHour, int etaMinute,
+                                            String bottomMode, float tripDistanceKm) {
         byte[] pkt = new byte[18];
         pkt[0] = 0x10;
         pkt[1] = 0x11;
@@ -244,7 +322,27 @@ public final class TripperProtocol {
         pkt[9] = (byte) 0xFF;
         pkt[10] = 0x41;
 
-        if (etaHour >= 0 && etaHour <= 23 && etaMinute >= 0 && etaMinute <= 59) {
+        if ("TRIP".equalsIgnoreCase(bottomMode)) {
+            int tripTenths = Math.round(tripDistanceKm * 10.0f);
+            if (tripTenths > 0 && tripTenths < 9999) {
+                pkt[11] = (byte) ((tripTenths >> 8) & 0xFF);
+                pkt[12] = (byte) (tripTenths & 0xFF);
+                pkt[13] = 0x02;
+            } else {
+                pkt[11] = (byte) 0xFF;
+                pkt[12] = (byte) 0xFF;
+                pkt[13] = (byte) 0xFF;
+            }
+        } else if ("BLANK".equalsIgnoreCase(bottomMode)) {
+            pkt[11] = (byte) 0xFF;
+            pkt[12] = (byte) 0xFF;
+            pkt[13] = (byte) 0xFF;
+        } else if ("TIME_LEFT".equalsIgnoreCase(bottomMode) && etaHour >= 0 && etaHour <= 23 && etaMinute >= 0 && etaMinute <= 59) {
+            // Reuses HH:MM bottom-line slot for remaining duration when available
+            pkt[11] = (byte) etaHour;
+            pkt[12] = (byte) etaMinute;
+            pkt[13] = 0x00;
+        } else if (etaHour >= 0 && etaHour <= 23 && etaMinute >= 0 && etaMinute <= 59) {
             pkt[11] = (byte) etaHour;
             pkt[12] = (byte) etaMinute;
             pkt[13] = 0x00;
@@ -263,6 +361,10 @@ public final class TripperProtocol {
      * de metragem com unidade inteira (m) para exibir a velocidade numérica em tempo real.
      */
     public static byte[] buildSpeedometerPacket(int speedKmH, float tripDistanceKm) {
+        return buildSpeedometerPacket(speedKmH, tripDistanceKm, false);
+    }
+
+    public static byte[] buildSpeedometerPacket(int speedKmH, float tripDistanceKm, boolean night) {
         byte[] pkt = new byte[18];
         pkt[0] = 0x10;
         pkt[1] = 0x11;
@@ -270,13 +372,12 @@ public final class TripperProtocol {
         pkt[3] = (byte) ((speedKmH >> 8) & 0xFF);
         pkt[4] = (byte) (speedKmH & 0xFF);
         pkt[5] = 0x01; // Unidade 'm' no visor métrico
-        pkt[6] = 0x00; // Modo dia / anel apagado em cruzeiro
+        pkt[6] = (byte) (night ? 0x01 : 0x00);
         pkt[7] = (byte) 0xFF;
         pkt[8] = (byte) 0xFF;
         pkt[9] = (byte) 0xFF;
         pkt[10] = 0x41;
 
-        // Se houver distância percorrida na viagem, projeta na linha inferior (ex: 12.4 km)
         int tripTenths = Math.round(tripDistanceKm * 10.0f);
         if (tripTenths > 0 && tripTenths < 9999) {
             pkt[11] = (byte) ((tripTenths >> 8) & 0xFF);
@@ -289,6 +390,38 @@ public final class TripperProtocol {
         }
 
         return withCrc(pkt);
+    }
+
+    /** Cruise mode packet projecting estimated fuel range (km) on the main field. */
+    public static byte[] buildFuelRangePacket(int rangeKm, float tripDistanceKm, boolean night) {
+        byte[] pkt = new byte[18];
+        pkt[0] = 0x10;
+        pkt[1] = 0x11;
+        pkt[2] = (byte) MANEUVER_STRAIGHT;
+        pkt[3] = (byte) ((Math.max(0, rangeKm) >> 8) & 0xFF);
+        pkt[4] = (byte) (Math.max(0, rangeKm) & 0xFF);
+        pkt[5] = 0x01;
+        pkt[6] = (byte) (night ? 0x01 : 0x00);
+        pkt[7] = (byte) 0xFF;
+        pkt[8] = (byte) 0xFF;
+        pkt[9] = (byte) 0xFF;
+        pkt[10] = 0x41;
+        int tripTenths = Math.round(tripDistanceKm * 10.0f);
+        if (tripTenths > 0 && tripTenths < 9999) {
+            pkt[11] = (byte) ((tripTenths >> 8) & 0xFF);
+            pkt[12] = (byte) (tripTenths & 0xFF);
+            pkt[13] = 0x02;
+        } else {
+            pkt[11] = (byte) 0xFF;
+            pkt[12] = (byte) 0xFF;
+            pkt[13] = (byte) 0xFF;
+        }
+        return withCrc(pkt);
+    }
+
+    /** System warning overlay packet (e.g. 0x42 No GPS, 0x44 Low Battery). */
+    public static byte[] buildSystemAlertPacket(int alertOpcode, boolean night) {
+        return buildScreenPacket(alertOpcode, night);
     }
 
     /** Pacote de telas especiais (ex: 0x45 Rota Iniciada, 0x1C Recalculando) */

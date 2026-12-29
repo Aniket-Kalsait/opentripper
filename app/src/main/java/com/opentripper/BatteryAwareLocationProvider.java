@@ -7,6 +7,8 @@ import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.SystemClock;
 
 /**
@@ -21,16 +23,33 @@ public class BatteryAwareLocationProvider implements LocationListener {
     public interface SpeedListener {
         void onSpeedUpdated(int speedKmH, float bearing, float tripDistanceKm);
         void onGpsStatusChanged(boolean active, String status);
+        default void onLocationFix(Location location, int speedKmH, float tripDistanceKm) {}
     }
+
+    private static final long STALE_GPS_TIMEOUT_MS = 5000L;
 
     private final Context context;
     private final SpeedListener listener;
+    private final Handler handler = new Handler(Looper.getMainLooper());
     private LocationManager locationManager;
 
     private boolean isRunning = false;
     private Location lastLocation = null;
+    private float lastBearing = -1.0f;
     private float tripDistanceMeters = 0.0f;
     private long lastSpeedUpdateTime = 0;
+
+    private final Runnable staleGpsChecker = new Runnable() {
+        @Override
+        public void run() {
+            if (!isRunning) return;
+            long age = SystemClock.elapsedRealtime() - lastSpeedUpdateTime;
+            if (lastSpeedUpdateTime > 0 && age >= STALE_GPS_TIMEOUT_MS && listener != null) {
+                listener.onSpeedUpdated(0, lastBearing, tripDistanceMeters / 1000.0f);
+            }
+            handler.postDelayed(this, STALE_GPS_TIMEOUT_MS);
+        }
+    };
 
     public BatteryAwareLocationProvider(Context context, SpeedListener listener) {
         this.context = context.getApplicationContext();
@@ -103,6 +122,9 @@ public class BatteryAwareLocationProvider implements LocationListener {
 
             if (registeredAny) {
                 isRunning = true;
+                lastSpeedUpdateTime = SystemClock.elapsedRealtime();
+                handler.removeCallbacks(staleGpsChecker);
+                handler.postDelayed(staleGpsChecker, STALE_GPS_TIMEOUT_MS);
                 if (listener != null) {
                     listener.onGpsStatusChanged(true, "GPS active (speed tracking)");
                 }
@@ -141,8 +163,10 @@ public class BatteryAwareLocationProvider implements LocationListener {
             } catch (Exception ignored) {}
         }
 
+        handler.removeCallbacks(staleGpsChecker);
         isRunning = false;
         lastLocation = null;
+        lastSpeedUpdateTime = 0;
         if (listener != null) {
             listener.onGpsStatusChanged(false, "GPS paused (saving battery)");
         }
@@ -194,9 +218,13 @@ public class BatteryAwareLocationProvider implements LocationListener {
         lastSpeedUpdateTime = SystemClock.elapsedRealtime();
 
         float bearing = location.hasBearing() ? location.getBearing() : -1.0f;
+        if (bearing >= 0.0f) {
+            lastBearing = bearing;
+        }
 
         if (listener != null) {
             listener.onSpeedUpdated(speedKmH, bearing, tripDistanceMeters / 1000.0f);
+            listener.onLocationFix(location, speedKmH, tripDistanceMeters / 1000.0f);
         }
     }
 

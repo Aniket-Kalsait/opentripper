@@ -55,8 +55,23 @@ public class TripperBridge {
     private BluetoothGattCharacteristic writeCharacteristic;
     private int writeType = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT;
 
+    private static final long WRITE_TIMEOUT_MS = 500L;
+    private static final long SCAN_TIMEOUT_MS = 15000L;
+    private static final long RECONNECT_INITIAL_DELAY_MS = 2000L;
+    private static final long RECONNECT_MAX_DELAY_MS = 15000L;
+    private static final long CLOCK_RESYNC_MS = 30L * 60L * 1000L;
+
     private boolean scanning = false;
-    private final ArrayDeque<byte[]> sendQueue = new ArrayDeque<>();
+    private boolean userInitiatedDisconnect = false;
+    private long reconnectDelayMs = RECONNECT_INITIAL_DELAY_MS;
+    private long lastClockSyncMs = 0L;
+    private String lastDeviceAddress = "";
+    private Runnable reconnectRunnable;
+    private Runnable scanTimeoutRunnable;
+    private Runnable writeTimeoutRunnable;
+
+    private final ArrayDeque<byte[]> controlQueue = new ArrayDeque<>();
+    private byte[] pendingDisplayPacket = null;
     private boolean writePending = false;
     private Runnable keepaliveRunnable;
 
@@ -114,7 +129,7 @@ public class TripperBridge {
         this.activeScreenPacket = pkt;
         this.activeScreenDesc = "DISPLAY_ACTIVE";
         if (isConnected() && pkt != null) {
-            enqueuePacket(pkt, "DISPLAY_COORDINATOR");
+            enqueueDisplayPacket(pkt);
         }
     }
 
@@ -124,6 +139,10 @@ public class TripperBridge {
 
     public void setPaired(boolean paired) {
         prefs.edit().putBoolean("paired", paired).apply();
+    }
+
+    public boolean isAutoConnectEnabled() {
+        return prefs.getBoolean("auto_connect", false);
     }
 
     // --- 1. GATT Server Local (O canal de volta obrigatório para o Pod) ---
@@ -166,31 +185,54 @@ public class TripperBridge {
                                                   boolean preparedWrite, boolean responseNeeded,
                                                   int offset, byte[] value) {
             byte[] bytes = value != null ? value : new byte[0];
-            log("RX [Pod -> Celular]: " + TripperProtocol.toHexString(bytes), "rx");
+            String summary = parseRxPacket(bytes);
+            log("RX [Pod -> Phone]: " + TripperProtocol.toHexString(bytes) + summary, "rx");
             if (responseNeeded && gattServer != null) {
                 try {
                     gattServer.sendResponse(device, requestId, BluetoothGatt.GATT_SUCCESS, offset, new byte[0]);
                 } catch (Exception e) {
-                    log("Erro sendResponse: " + e.getMessage(), "err");
+                    log("Error sendResponse: " + e.getMessage(), "err");
                 }
             }
         }
     };
 
+    private String parseRxPacket(byte[] bytes) {
+        if (bytes.length == 0) return "";
+        int opcode = bytes[0] & 0xFF;
+        if (opcode == 0x20 && bytes.length >= 2) {
+            return " [PIN_ACK status=0x" + String.format(java.util.Locale.US, "%02X", bytes[1] & 0xFF) + "]";
+        } else if (opcode == 0x21) {
+            return " [HANDSHAKE_RSP]";
+        } else if (opcode == 0x03) {
+            return " [KEEPALIVE_ACK]";
+        }
+        return " [len=" + bytes.length + " op=0x" + String.format(java.util.Locale.US, "%02X", opcode) + "]";
+    }
+
     // --- 2. Conexão Cliente BLE ---
     public void startConnect() {
+        cancelReconnect();
+        userInitiatedDisconnect = false;
         if (scanning || bluetoothGatt != null) return;
-        startGattServer();
 
         BluetoothAdapter adapter = bluetoothManager.getAdapter();
         if (adapter == null || !adapter.isEnabled()) {
             log("Phone Bluetooth is off!", "err");
+            setState(State.DISCONNECTED);
             return;
         }
 
         BluetoothLeScanner scanner = adapter.getBluetoothLeScanner();
         if (scanner == null) {
             log("BluetoothLeScanner unavailable", "err");
+            setState(State.DISCONNECTED);
+            return;
+        }
+
+        startGattServer();
+        if (gattServer == null) {
+            setState(State.DISCONNECTED);
             return;
         }
 
@@ -206,14 +248,47 @@ public class TripperBridge {
         scanner.startScan(Collections.singletonList(filter), settings, scanCallback);
 
         // Timeout de scan em 15 segundos
-        mainHandler.postDelayed(() -> {
+        cancelScanTimeout();
+        scanTimeoutRunnable = () -> {
             if (scanning) {
-                scanner.stopScan(scanCallback);
+                try {
+                    scanner.stopScan(scanCallback);
+                } catch (Exception ignored) {}
                 scanning = false;
                 setState(State.DISCONNECTED);
                 log("RE_DISP not found in 15s. Turn the bike key off and on.", "err");
+                scheduleReconnectIfNeeded();
             }
-        }, 15000);
+        };
+        mainHandler.postDelayed(scanTimeoutRunnable, SCAN_TIMEOUT_MS);
+    }
+
+    private void cancelScanTimeout() {
+        if (scanTimeoutRunnable != null) {
+            mainHandler.removeCallbacks(scanTimeoutRunnable);
+            scanTimeoutRunnable = null;
+        }
+    }
+
+    private void scheduleReconnectIfNeeded() {
+        cancelReconnect();
+        if (userInitiatedDisconnect || !isAutoConnectEnabled()) return;
+        final long delay = reconnectDelayMs;
+        reconnectDelayMs = Math.min(reconnectDelayMs * 2, RECONNECT_MAX_DELAY_MS);
+        log("Auto-reconnect scheduled in " + (delay / 1000) + "s...", "info");
+        reconnectRunnable = () -> {
+            if (!userInitiatedDisconnect && isAutoConnectEnabled() && !scanning && bluetoothGatt == null) {
+                startConnect();
+            }
+        };
+        mainHandler.postDelayed(reconnectRunnable, delay);
+    }
+
+    private void cancelReconnect() {
+        if (reconnectRunnable != null) {
+            mainHandler.removeCallbacks(reconnectRunnable);
+            reconnectRunnable = null;
+        }
     }
 
     private final ScanCallback scanCallback = new ScanCallback() {
@@ -221,13 +296,18 @@ public class TripperBridge {
         public void onScanResult(int callbackType, ScanResult result) {
             if (!scanning) return;
             scanning = false;
+            cancelScanTimeout();
             BluetoothAdapter adapter = bluetoothManager.getAdapter();
             if (adapter != null && adapter.getBluetoothLeScanner() != null) {
-                adapter.getBluetoothLeScanner().stopScan(this);
+                try {
+                    adapter.getBluetoothLeScanner().stopScan(this);
+                } catch (Exception ignored) {}
             }
 
             BluetoothDevice dev = result.getDevice();
-            log("Found: " + dev.getName() + " (" + dev.getAddress() + ") - Connecting...", "info");
+            lastDeviceAddress = dev.getAddress() != null ? dev.getAddress() : "";
+            prefs.edit().putString("pod_mac", lastDeviceAddress).apply();
+            log("Found: " + dev.getName() + " (" + lastDeviceAddress + ") - Connecting...", "info");
             setState(State.CONNECTING);
             bluetoothGatt = dev.connectGatt(context, false, gattCallback, BluetoothDevice.TRANSPORT_LE);
         }
@@ -235,8 +315,10 @@ public class TripperBridge {
         @Override
         public void onScanFailed(int errorCode) {
             scanning = false;
+            cancelScanTimeout();
             setState(State.DISCONNECTED);
             log("BLE scan failed, code: " + errorCode, "err");
+            scheduleReconnectIfNeeded();
         }
     };
 
@@ -244,11 +326,13 @@ public class TripperBridge {
         @Override
         public void onConnectionStateChange(BluetoothGatt gatt, int status, int newState) {
             if (newState == BluetoothProfile.STATE_CONNECTED) {
+                reconnectDelayMs = RECONNECT_INITIAL_DELAY_MS;
                 log("Connected! Discovering services...", "info");
                 gatt.discoverServices();
             } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
                 log("⚠️ Disconnected from Tripper Pod (status=" + status + ")", "err");
-                cleanConnection();
+                cleanConnection(true);
+                scheduleReconnectIfNeeded();
             }
         }
 
@@ -289,6 +373,7 @@ public class TripperBridge {
 
         @Override
         public void onCharacteristicWrite(BluetoothGatt gatt, BluetoothGattCharacteristic characteristic, int status) {
+            cancelWriteTimeout();
             writePending = false;
             pumpQueue();
         }
@@ -327,8 +412,20 @@ public class TripperBridge {
         }, 300);
     }
 
+    public String getLastDeviceAddress() {
+        return lastDeviceAddress.isEmpty() ? prefs.getString("pod_mac", "") : lastDeviceAddress;
+    }
+
     public void syncTime() {
+        lastClockSyncMs = android.os.SystemClock.elapsedRealtime();
         enqueuePacket(TripperProtocol.buildSetTimeNowPacket(), "SET TIME");
+    }
+
+    public void setSystemAlert(int alertOpcode, boolean night) {
+        byte[] pkt = TripperProtocol.buildSystemAlertPacket(alertOpcode, night);
+        activeScreenPacket = pkt;
+        activeScreenDesc = TripperProtocol.getIconName(alertOpcode);
+        enqueueDisplayPacket(pkt);
     }
 
     public void setNavManeuver(int maneuver, int distanceM, String name) {
@@ -353,20 +450,33 @@ public class TripperBridge {
     }
 
     public void setExplorerIcon(int iconByte) {
+        setExplorerIcon(iconByte, false);
+    }
+
+    public void setExplorerIcon(int iconByte, boolean night) {
         byte[] pkt = TripperProtocol.buildNavPacket(iconByte, 100);
+        if (night) {
+            pkt[6] = (byte) ((pkt[6] & 0xFE) | 0x01);
+            pkt = TripperProtocol.withCrc(java.util.Arrays.copyOf(pkt, 18));
+        }
         activeScreenPacket = pkt;
         activeScreenDesc = String.format(java.util.Locale.US, "0x%02X - %s", iconByte & 0xFF, TripperProtocol.getIconName(iconByte));
-        enqueuePacket(pkt, "EXPLORER " + activeScreenDesc);
+        enqueueDisplayPacket(pkt);
     }
 
     private void startKeepalive() {
         stopKeepalive();
+        lastClockSyncMs = android.os.SystemClock.elapsedRealtime();
         keepaliveRunnable = new Runnable() {
             @Override
             public void run() {
                 if (bluetoothGatt != null && state == State.CONNECTED) {
+                    long now = android.os.SystemClock.elapsedRealtime();
+                    if (now - lastClockSyncMs >= CLOCK_RESYNC_MS) {
+                        syncTime();
+                    }
                     if (activeScreenPacket != null) {
-                        enqueuePacket(activeScreenPacket, "LOOP " + activeScreenDesc);
+                        enqueueDisplayPacket(activeScreenPacket);
                     } else {
                         enqueuePacket(TripperProtocol.PING_FW, "PING_FW");
                     }
@@ -384,50 +494,113 @@ public class TripperBridge {
         }
     }
 
-    private synchronized void enqueuePacket(byte[] pkt, String desc) {
-        if (bluetoothGatt == null || writeCharacteristic == null) return;
-        // Evita atraso acumulado em atualizações contínuas de velocímetro ou manobras
-        if (sendQueue.size() > 2 && (desc.contains("DISPLAY") || desc.contains("LOOP"))) {
-            sendQueue.poll();
+    private void cancelWriteTimeout() {
+        if (writeTimeoutRunnable != null) {
+            mainHandler.removeCallbacks(writeTimeoutRunnable);
+            writeTimeoutRunnable = null;
         }
-        sendQueue.add(pkt);
+    }
+
+    private void scheduleWriteTimeout() {
+        cancelWriteTimeout();
+        writeTimeoutRunnable = () -> {
+            if (writePending) {
+                log("⚠️ BLE write callback timed out; recovering queue", "err");
+                writePending = false;
+                pumpQueue();
+            }
+        };
+        mainHandler.postDelayed(writeTimeoutRunnable, WRITE_TIMEOUT_MS);
+    }
+
+    private synchronized void enqueuePacket(byte[] pkt, String desc) {
+        if (bluetoothGatt == null || writeCharacteristic == null || pkt == null) return;
+        controlQueue.addLast(pkt);
+        pumpQueue();
+    }
+
+    private synchronized void enqueueDisplayPacket(byte[] pkt) {
+        if (bluetoothGatt == null || writeCharacteristic == null || pkt == null) return;
+        // Coalesce display updates so control/handshake packets are never dropped.
+        pendingDisplayPacket = pkt;
         pumpQueue();
     }
 
     private synchronized void pumpQueue() {
-        if (writePending || sendQueue.isEmpty() || bluetoothGatt == null || writeCharacteristic == null) return;
-        byte[] pkt = sendQueue.poll();
+        if (writePending || bluetoothGatt == null || writeCharacteristic == null) return;
+        byte[] pkt = controlQueue.pollFirst();
+        if (pkt == null) {
+            pkt = pendingDisplayPacket;
+            pendingDisplayPacket = null;
+        }
         if (pkt == null) return;
 
-        writeCharacteristic.setValue(pkt);
-        writeCharacteristic.setWriteType(writeType);
         writePending = true;
-        boolean ok = bluetoothGatt.writeCharacteristic(writeCharacteristic);
+        scheduleWriteTimeout();
+
+        boolean ok;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            int result = bluetoothGatt.writeCharacteristic(writeCharacteristic, pkt, writeType);
+            ok = (result == android.bluetooth.BluetoothStatusCodes.SUCCESS);
+        } else {
+            writeCharacteristic.setValue(pkt);
+            writeCharacteristic.setWriteType(writeType);
+            ok = bluetoothGatt.writeCharacteristic(writeCharacteristic);
+        }
+
         if (ok) {
             log("TX: " + TripperProtocol.toHexString(pkt), "tx");
         } else {
+            cancelWriteTimeout();
             writePending = false;
-            log("Falha ao escrever no BLE", "err");
+            log("Failed to write to BLE", "err");
         }
     }
 
     public void disconnect() {
-        cleanConnection();
+        userInitiatedDisconnect = true;
+        cancelReconnect();
+        cancelScanTimeout();
+        if (scanning) {
+            scanning = false;
+            BluetoothAdapter adapter = bluetoothManager.getAdapter();
+            if (adapter != null && adapter.getBluetoothLeScanner() != null) {
+                try {
+                    adapter.getBluetoothLeScanner().stopScan(scanCallback);
+                } catch (Exception ignored) {}
+            }
+        }
+        cleanConnection(false);
         stopGattServer();
     }
 
-    private void cleanConnection() {
+    private void cleanConnection(boolean alreadyDisconnected) {
         stopKeepalive();
-        sendQueue.clear();
+        cancelWriteTimeout();
+        controlQueue.clear();
+        pendingDisplayPacket = null;
         writePending = false;
-        if (bluetoothGatt != null) {
-            bluetoothGatt.disconnect();
-            bluetoothGatt.close();
-            bluetoothGatt = null;
-        }
+        final BluetoothGatt gattToClose = bluetoothGatt;
+        bluetoothGatt = null;
         writeCharacteristic = null;
         activeScreenPacket = null;
         activeScreenDesc = "PING_FW";
+        if (gattToClose != null) {
+            if (alreadyDisconnected) {
+                try {
+                    gattToClose.close();
+                } catch (Exception ignored) {}
+            } else {
+                try {
+                    gattToClose.disconnect();
+                } catch (Exception ignored) {}
+                mainHandler.postDelayed(() -> {
+                    try {
+                        gattToClose.close();
+                    } catch (Exception ignored) {}
+                }, 150);
+            }
+        }
         setState(State.DISCONNECTED);
     }
 }
