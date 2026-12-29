@@ -1006,7 +1006,7 @@ public class MainActivity extends Activity implements TripperBridge.Listener, Di
 
     private String generateReportString() {
         StringBuilder sb = new StringBuilder();
-        sb.append("=== OpenTripper v0.7.0 Diagnostic report ===\n");
+        sb.append("=== OpenTripper v0.7.1 Diagnostic report ===\n");
         sb.append("Device: ").append(Build.MANUFACTURER).append(" ").append(Build.MODEL).append(" (API ").append(Build.VERSION.SDK_INT).append(")\n");
         sb.append("Date/time: ").append(new Date()).append("\n");
         sb.append("BLE status: ").append(bridge != null ? bridge.getState().name() : "N/A").append("\n");

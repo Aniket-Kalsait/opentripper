@@ -200,6 +200,11 @@ public class TurnByTurnService extends NotificationListenerService {
         if (sbn == null) return;
         isServiceConnected = true;
 
+        // If the app was cleared from Recents / TripperService is stopped, do no background work.
+        if (TripperService.getInstance() == null) {
+            return;
+        }
+
         String pkg = sbn.getPackageName();
         Notification notification = sbn.getNotification();
         if (notification == null || notification.extras == null) return;

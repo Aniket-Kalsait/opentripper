@@ -33,7 +33,7 @@ jobs:
 
       - name: Rename APK
         run: |
-          cp app/build/outputs/apk/release/app-release.apk opentripper-v0.7.0.apk
+          cp app/build/outputs/apk/release/app-release.apk opentripper-v0.7.1.apk
           cp app/build/outputs/apk/release/app-release.apk opentripper.apk
           ls -la opentripper*.apk
 
@@ -47,17 +47,13 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release delete v0.7.0 --yes || true
+          gh release delete v0.7.1 --yes || true
           cat << EOF > release_notes.md
-          ### What's new in OpenTripper v0.7.0:
-          - **Offline GPX Track Follower & 1x/5x Desk Replay:** Import \`.gpx\` routes or replay the built-in India demo loop with true next-next turn preview in \`byte [7]\`.
-          - **Offline Speed Cameras (\`0x3C\`):** Pin current GPS camera or import CSV (\`lat,lon,limit,name\`) with 350 m TTS & pod alerts.
-          - **Bitmap Turn-Arrow Matcher (\`NavIconMatcher\`):** Learned hash table + 8x8 symmetry fallback for Google Maps icons.
-          - **Crash Detection Upgrade:** Sustained 3 s stillness confirmation after impact + live Google Maps location link in SOS SMS.
-          - **Bottom Line \`TIME_LEFT\`, Editable Tank/km/L, Persisted Ride History.**
-          - **Samsung S25+ Home Screen Widget**, **Saved Bike Profiles**, and **JSON Settings Backup/Restore**.
+          ### What's new in OpenTripper v0.7.1:
+          - **Stop on Clear from Recents:** Swiping OpenTripper away from Recents now immediately disconnects BLE, stops GPS/sensors/TTS, removes the notification, and stops the service (\`stopWithTask="true"\`, \`START_NOT_STICKY\`, \`onTaskRemoved()\`). \`TurnByTurnService\` also pauses completely while \`TripperService\` is stopped.
+          - **High-Contrast Checkboxes & Radio Buttons:** Added \`@color/toggle_tint\` (bright cyan checked \`#00C2D9\`, crisp light slate unchecked \`#A8B8D0\`) across all 21 checkboxes and radio buttons for dark backgrounds.
           - Download: \`https://github.com/${{ github.repository }}/releases/latest/download/opentripper.apk\`
           EOF
-          gh release create v0.7.0 opentripper-v0.7.0.apk opentripper.apk \
-            --title "OpenTripper v0.7.0 - GPX Offline, Speed Cameras & Widget" \
+          gh release create v0.7.1 opentripper-v0.7.1.apk opentripper.apk \
+            --title "OpenTripper v0.7.1 - Stop on Recents & Dark UI Contrast" \
             --notes-file release_notes.md

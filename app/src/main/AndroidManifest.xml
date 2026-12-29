@@ -55,6 +55,7 @@
         <service
             android:name=".TripperService"
             android:foregroundServiceType="connectedDevice|location"
+            android:stopWithTask="true"
             android:exported="false" />
 
         <!-- Quick Settings Tile (Samsung S25+ Quick Panel) -->

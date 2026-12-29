@@ -69,7 +69,35 @@ public class TripperService extends Service implements TripperBridge.Listener {
             bridge.startConnect();
         }
 
-        return START_STICKY;
+        return START_NOT_STICKY;
+    }
+
+    @Override
+    public void onTaskRemoved(Intent rootIntent) {
+        // Stop everything immediately when the user swipes OpenTripper away from Recents.
+        if (displayCoordinator != null) {
+            displayCoordinator.shutdown();
+        }
+        if (bridge != null) {
+            bridge.disconnect();
+        }
+        if (instance == this) {
+            instance = null;
+        }
+        TripperWidgetProvider.refreshAll(this);
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                stopForeground(STOP_FOREGROUND_REMOVE);
+            } else {
+                stopForeground(true);
+            }
+        } catch (Throwable ignored) {}
+        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm != null) {
+            nm.cancel(NOTIFICATION_ID);
+        }
+        stopSelf();
+        super.onTaskRemoved(rootIntent);
     }
 
     public void updateNotificationStatus(String text) {
