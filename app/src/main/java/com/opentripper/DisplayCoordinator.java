@@ -141,8 +141,9 @@ public class DisplayCoordinator implements
         this.profileManager = new BikeProfileManager(this.prefs);
 
         this.sensorManager = (SensorManager) this.context.getSystemService(Context.SENSOR_SERVICE);
-        if (this.sensorManager != null) {
-            this.lightSensor = this.sensorManager.getDefaultSensor(Sensor.TYPE_LIGHT);
+        // Ambient light sensor intentionally NOT used in AUTO mode so dark pockets never flip to Night Mode.
+        if (sensorManager != null) {
+            this.lightSensor = null;
         }
 
         TurnByTurnService.setNavListener(this);
@@ -501,18 +502,19 @@ public class DisplayCoordinator implements
             String bottomMode = prefs.getBottomLineMode();
             int pktBottomH = currentNavStep.etaHour;
             int pktBottomM = currentNavStep.etaMinute;
+            int remDistMeters = currentNavStep.remainingDistanceMeters;
             if (TripperPrefs.BOTTOM_TRIP.equalsIgnoreCase(bottomMode)) {
                 bottomText = String.format(Locale.US, "Trip: %.1f km", tripDistanceKm);
             } else if (TripperPrefs.BOTTOM_BLANK.equalsIgnoreCase(bottomMode)) {
                 bottomText = "";
-            } else if (TripperPrefs.BOTTOM_TIME_LEFT.equalsIgnoreCase(bottomMode) && currentNavStep.etaHour != 0xFF) {
-                java.util.Calendar now = java.util.Calendar.getInstance();
-                int remMin = (currentNavStep.etaHour * 60 + currentNavStep.etaMinute)
-                        - (now.get(java.util.Calendar.HOUR_OF_DAY) * 60 + now.get(java.util.Calendar.MINUTE));
-                if (remMin < 0) remMin += 24 * 60;
-                pktBottomH = Math.min(23, remMin / 60);
-                pktBottomM = remMin % 60;
-                bottomText = String.format(Locale.US, "LEFT: %dh %02dm", remMin / 60, remMin % 60);
+            } else if (TripperPrefs.BOTTOM_REM_DIST.equalsIgnoreCase(bottomMode)) {
+                if (remDistMeters >= 1000) {
+                    bottomText = String.format(Locale.US, "REM: %.1f km", remDistMeters / 1000.0f);
+                } else if (remDistMeters >= 0) {
+                    bottomText = "REM: " + remDistMeters + " m";
+                } else {
+                    bottomText = "REM: --";
+                }
             } else if (currentNavStep.etaHour != 0xFF) {
                 bottomText = "ETA: " + TripperProtocol.formatClockTime(currentNavStep.etaHour, currentNavStep.etaMinute, prefs.isClock12Hour());
             } else if (!TextUtils.isEmpty(currentNavStep.rawTitle)) {
@@ -540,7 +542,8 @@ public class DisplayCoordinator implements
                     pktBottomH,
                     pktBottomM,
                     bottomMode,
-                    tripDistanceKm
+                    tripDistanceKm,
+                    remDistMeters
             );
         } else if (isLowBattery && currentSpeedKmH < 5) {
             modeName = "Alert: Low Phone Battery";
@@ -572,9 +575,9 @@ public class DisplayCoordinator implements
             packet = TripperProtocol.buildFuelRangePacket(rangeKm, tripDistanceKm, night);
         } else {
             modeName = "Cruise: Speedometer" + (night ? " (Night)" : "");
-            iconCode = TripperProtocol.MANEUVER_STRAIGHT;
+            iconCode = TripperProtocol.NEXT_NONE; // Blank icon — speed only
             primaryText = currentSpeedKmH + " km/h";
-            bottomText = String.format(Locale.US, "Trip: %.1f km", tripDistanceKm);
+            bottomText = ""; // Nothing extra below speed
             packet = TripperProtocol.buildSpeedometerPacket(currentSpeedKmH, tripDistanceKm, night);
         }
 

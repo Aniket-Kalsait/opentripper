@@ -92,11 +92,11 @@ public final class TripperProtocolTest {
         assertEq("highway 400m", 0x00, TripperProtocol.distanceIntensity(400, false, true));
         assertEq("highway 25m night", 0x51, TripperProtocol.distanceIntensity(25, true, true));
 
-        // 9. Night mode resolution (manual, ambient lux, India solar window)
+        // 9. Night mode resolution (manual + India solar window; dark pocket lux ignored!)
         assertEq("mode DAY", false, TripperProtocol.resolveNightMode("DAY", 0f, 22, 0));
         assertEq("mode NIGHT", true, TripperProtocol.resolveNightMode("NIGHT", 500f, 12, 0));
-        assertEq("mode AUTO dark lux", true, TripperProtocol.resolveNightMode("AUTO", 5f, 12, 0));
-        assertEq("mode AUTO bright lux", false, TripperProtocol.resolveNightMode("AUTO", 200f, 22, 0));
+        assertEq("mode AUTO pocket dark noon", false, TripperProtocol.resolveNightMode("AUTO", 0f, 12, 0));
+        assertEq("mode AUTO bright night 22:00", true, TripperProtocol.resolveNightMode("AUTO", 200f, 22, 0));
         assertEq("mode AUTO sunset 19:00", true, TripperProtocol.resolveNightMode("AUTO", -1f, 19, 0));
         assertEq("mode AUTO noon 12:00", false, TripperProtocol.resolveNightMode("AUTO", -1f, 12, 0));
 
@@ -123,11 +123,21 @@ public final class TripperProtocolTest {
         assertEq("lowBat opcode", (byte) 0x44, lowBat[2]);
         assertTrue("lowBat CRC valid", Arrays.equals(lowBat, TripperProtocol.withCrc(Arrays.copyOf(lowBat, 18))));
 
-        // 12. TIME_LEFT bottom line mode
-        byte[] navTimeLeft = TripperProtocol.buildNavFullPacket(0x14, 500, 1, 0x00, 0xFF, 0, 25, "TIME_LEFT", 0f);
-        assertEq("navTimeLeft unit", (byte) 0x00, navTimeLeft[13]);
-        assertEq("navTimeLeft hr", (byte) 0, navTimeLeft[11]);
-        assertEq("navTimeLeft min", (byte) 25, navTimeLeft[12]);
+        // 12. REM_DIST bottom line mode & clean speed-only speedometer packet
+        byte[] navRem = TripperProtocol.buildNavFullPacket(0x14, 500, 1, 0x00, 0xFF, 0xFF, 0xFF, "REM_DIST", 0f, 12400);
+        assertEq("navRem unit", (byte) 0x02, navRem[13]);
+        assertEq("navRem val", 124, ((navRem[11] & 0xFF) << 8) | (navRem[12] & 0xFF));
+
+        byte[] navRemM = TripperProtocol.buildNavFullPacket(0x14, 500, 1, 0x00, 0xFF, 0xFF, 0xFF, "REM_DIST", 0f, 850);
+        assertEq("navRemM unit", (byte) 0x01, navRemM[13]);
+        assertEq("navRemM val", 850, ((navRemM[11] & 0xFF) << 8) | (navRemM[12] & 0xFF));
+
+        byte[] speedo = TripperProtocol.buildSpeedometerPacket(45, 12.5f, false);
+        assertEq("speedo blank icon", (byte) 0xFF, speedo[2]);
+        assertEq("speedo speed", 45, ((speedo[3] & 0xFF) << 8) | (speedo[4] & 0xFF));
+        assertEq("speedo blank bottom 11", (byte) 0xFF, speedo[11]);
+        assertEq("speedo blank bottom 13", (byte) 0xFF, speedo[13]);
+        assertTrue("speedo CRC valid", Arrays.equals(speedo, TripperProtocol.withCrc(Arrays.copyOf(speedo, 18))));
 
         // 13. NavIconMatcher learn/lookup & 8x8 mask classifier
         NavIconMatcher.learn(123456, TripperProtocol.MANEUVER_FORK_LEFT);

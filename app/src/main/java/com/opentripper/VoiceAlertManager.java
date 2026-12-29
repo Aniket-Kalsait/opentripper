@@ -70,12 +70,36 @@ public class VoiceAlertManager implements TextToSpeech.OnInitListener {
     }
 
     public void announceIncomingCall(String callerName, String sourceApp) {
+        if (!prefs.isCallVoiceAnnounceEnabled()) {
+            return;
+        }
+        if (prefs.isCallVoiceBtOnly() && !isBluetoothAudioConnected()) {
+            return;
+        }
         String label = (callerName != null && !callerName.trim().isEmpty()) ? callerName.trim() : "Unknown caller";
         if (sourceApp != null && !sourceApp.isEmpty() && !"Phone".equalsIgnoreCase(sourceApp)) {
             speakThrottled("call_" + label, "Incoming " + sourceApp + " call from " + label, 8000L);
         } else {
             speakThrottled("call_" + label, "Incoming call from " + label, 8000L);
         }
+    }
+
+    private boolean isBluetoothAudioConnected() {
+        try {
+            android.media.AudioManager am = (android.media.AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
+            if (am == null) return false;
+            android.media.AudioDeviceInfo[] outs = am.getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS);
+            for (android.media.AudioDeviceInfo d : outs) {
+                int t = d.getType();
+                if (t == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP
+                        || t == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO
+                        || t == android.media.AudioDeviceInfo.TYPE_BLE_HEADSET
+                        || t == android.media.AudioDeviceInfo.TYPE_BLE_SPEAKER) {
+                    return true;
+                }
+            }
+        } catch (Throwable ignored) {}
+        return false;
     }
 
     public void shutdown() {

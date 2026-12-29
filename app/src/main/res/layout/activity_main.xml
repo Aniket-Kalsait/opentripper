@@ -1042,7 +1042,7 @@
                         android:layout_height="wrap_content"
                         android:orientation="horizontal">
                         <RadioButton android:buttonTint="@color/toggle_tint" android:id="@+id/rbBottomEta" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="ETA" android:textColor="#E8EDF3" android:textSize="11sp" android:checked="true" />
-                        <RadioButton android:buttonTint="@color/toggle_tint" android:id="@+id/rbBottomTimeLeft" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Left" android:textColor="#E8EDF3" android:textSize="11sp" />
+                        <RadioButton android:buttonTint="@color/toggle_tint" android:id="@+id/rbBottomTimeLeft" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Rem km" android:textColor="#E8EDF3" android:textSize="11sp" />
                         <RadioButton android:buttonTint="@color/toggle_tint" android:id="@+id/rbBottomTrip" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Trip" android:textColor="#E8EDF3" android:textSize="11sp" />
                         <RadioButton android:buttonTint="@color/toggle_tint" android:id="@+id/rbBottomBlank" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Blank" android:textColor="#E8EDF3" android:textSize="11sp" />
                     </RadioGroup>
@@ -1069,7 +1069,9 @@
                         android:textSize="10sp"
                         android:textStyle="bold" />
 
-                    <CheckBox android:buttonTint="@color/toggle_tint" android:id="@+id/cbAutoCallAlerts" android:layout_width="match_parent" android:layout_height="wrap_content" android:checked="true" android:text="Auto call alerts (0x40 0x05 icon + Caller Name TTS)" android:textColor="#E8EDF3" android:textSize="12sp" />
+                    <CheckBox android:buttonTint="@color/toggle_tint" android:id="@+id/cbAutoCallAlerts" android:layout_width="match_parent" android:layout_height="wrap_content" android:checked="true" android:text="Incoming call icon on pod (0x40 0x05, incoming only)" android:textColor="#E8EDF3" android:textSize="12sp" />
+                    <CheckBox android:buttonTint="@color/toggle_tint" android:id="@+id/cbCallVoiceAnnounce" android:layout_width="match_parent" android:layout_height="wrap_content" android:checked="false" android:text="Speak caller name aloud (incoming calls only)" android:textColor="#E8EDF3" android:textSize="12sp" />
+                    <CheckBox android:buttonTint="@color/toggle_tint" android:id="@+id/cbCallVoiceBtOnly" android:layout_width="match_parent" android:layout_height="wrap_content" android:checked="true" android:text="Caller voice only on Bluetooth audio (no phone speaker)" android:textColor="#E8EDF3" android:textSize="12sp" />
                     <CheckBox android:buttonTint="@color/toggle_tint" android:id="@+id/cbVoiceAlerts" android:layout_width="match_parent" android:layout_height="wrap_content" android:checked="true" android:text="Helmet voice cues (TTS: caller, turns, radar, speed)" android:textColor="#E8EDF3" android:textSize="12sp" />
                     <CheckBox android:buttonTint="@color/toggle_tint" android:id="@+id/cbLowBatteryAlert" android:layout_width="match_parent" android:layout_height="wrap_content" android:checked="true" android:text="Low phone battery alert (0x44 when below 15%)" android:textColor="#E8EDF3" android:textSize="12sp" />
                     <CheckBox android:buttonTint="@color/toggle_tint" android:id="@+id/cbLostGpsAlert" android:layout_width="match_parent" android:layout_height="wrap_content" android:checked="true" android:text="Lost GPS alert (0x42 when signal drops &gt; 12s)" android:textColor="#E8EDF3" android:textSize="12sp" />
@@ -1291,7 +1293,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
-                        android:text="OpenTripper v0.8.0 • GitHub Open Source"
+                        android:text="OpenTripper v0.8.1 • GitHub Open Source"
                         android:textColor="#00C2D9"
                         android:textSize="10sp" />
                 </LinearLayout>

@@ -101,23 +101,11 @@ public class BatteryAwareLocationProvider implements LocationListener {
             if (gpsEnabled) {
                 locationManager.requestLocationUpdates(
                     LocationManager.GPS_PROVIDER,
-                    1000L,
+                    500L,
                     0.0f,
                     this
                 );
                 registeredAny = true;
-            }
-
-            if (networkEnabled) {
-                try {
-                    locationManager.requestLocationUpdates(
-                        LocationManager.NETWORK_PROVIDER,
-                        2000L,
-                        0.0f,
-                        this
-                    );
-                    registeredAny = true;
-                } catch (Exception ignored) {}
             }
 
             if (registeredAny) {
@@ -128,18 +116,10 @@ public class BatteryAwareLocationProvider implements LocationListener {
                 if (listener != null) {
                     listener.onGpsStatusChanged(true, "GPS active (speed tracking)");
                 }
-
-                // Tenta carregar última localização conhecida imediatamente
-                try {
-                    Location lastKnown = null;
-                    if (gpsEnabled) lastKnown = locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER);
-                    if (lastKnown == null && networkEnabled) lastKnown = locationManager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER);
-                    if (lastKnown != null) {
-                        onLocationChanged(lastKnown);
-                    }
-                } catch (Exception ignored) {}
-
                 return true;
+            }
+            if (listener != null) {
+                listener.onGpsStatusChanged(false, "Enable GPS satellite location");
             }
             return false;
         } catch (SecurityException se) {
@@ -188,28 +168,33 @@ public class BatteryAwareLocationProvider implements LocationListener {
     public void onLocationChanged(Location location) {
         if (location == null || !isRunning) return;
 
-        // 1. Calcula a velocidade em km/h
+        // Ignore non-GPS fixes (cell/Wi-Fi network fixes jump wildly and ruin speedometer accuracy)
+        if (!LocationManager.GPS_PROVIDER.equals(location.getProvider())) return;
+
+        // Ignore inaccurate GPS fixes (> 20 m horizontal accuracy)
+        if (location.hasAccuracy() && location.getAccuracy() > 20.0f) return;
+
+        // 1. Speed from hardware Doppler GPS only (no noisy delta fallback)
         int speedKmH = 0;
         if (location.hasSpeed()) {
-            speedKmH = Math.round(location.getSpeed() * 3.6f);
-        } else if (lastLocation != null) {
-            // Fallback manual por delta de distância se o hardware não reportar hasSpeed
-            long dtMs = location.getTime() - lastLocation.getTime();
-            if (dtMs > 0 && dtMs < 5000) {
-                float distM = lastLocation.distanceTo(location);
-                speedKmH = Math.round((distM / (dtMs / 1000.0f)) * 3.6f);
+            boolean goodSpeedAcc = true;
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O && location.hasSpeedAccuracy()) {
+                goodSpeedAcc = location.getSpeedAccuracyMetersPerSecond() <= 2.5f;
+            }
+            if (goodSpeedAcc) {
+                speedKmH = Math.round(location.getSpeed() * 3.6f);
             }
         }
 
-        // Filtra ruído de satélite parado (abaixo de 2 km/h considera 0 km/h)
-        if (speedKmH < 2) {
+        // Filter stationary GPS jitter (< 3 km/h -> 0 km/h)
+        if (speedKmH < 3) {
             speedKmH = 0;
         }
 
-        // 2. Acumula distância de viagem (apenas se tiver boa precisão para evitar saltos falsos)
-        if (lastLocation != null && location.hasAccuracy() && location.getAccuracy() < 30.0f) {
+        // 2. Accumulate trip distance from accurate GPS fixes only
+        if (lastLocation != null && location.hasAccuracy() && location.getAccuracy() <= 20.0f) {
             float deltaDist = lastLocation.distanceTo(location);
-            if (deltaDist > 1.0f && deltaDist < 300.0f) { // descarta saltos anômalos
+            if (deltaDist >= 2.0f && deltaDist < 200.0f) {
                 tripDistanceMeters += deltaDist;
             }
         }

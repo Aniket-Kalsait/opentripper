@@ -105,7 +105,7 @@ public class MainActivity extends Activity implements TripperBridge.Listener, Di
     private RadioButton rbBottomEta, rbBottomTimeLeft, rbBottomTrip, rbBottomBlank;
     private CheckBox cbHighwayLed, cbSecondaryIcon, cbClock12h;
 
-    private CheckBox cbAutoCallAlerts, cbVoiceAlerts, cbLowBatteryAlert, cbLostGpsAlert, cbCrashDetection;
+    private CheckBox cbAutoCallAlerts, cbCallVoiceAnnounce, cbCallVoiceBtOnly, cbVoiceAlerts, cbLowBatteryAlert, cbLostGpsAlert, cbCrashDetection;
     private EditText etOverspeedLimit, etEmergencyContact;
     private Button btnSaveSafety;
 
@@ -506,12 +506,12 @@ public class MainActivity extends Activity implements TripperBridge.Listener, Di
         rbBottomBlank = findViewById(R.id.rbBottomBlank);
         String savedBottom = prefs.getBottomLineMode();
         if (TripperPrefs.BOTTOM_TRIP.equals(savedBottom)) rbBottomTrip.setChecked(true);
-        else if (TripperPrefs.BOTTOM_TIME_LEFT.equals(savedBottom)) rbBottomTimeLeft.setChecked(true);
+        else if (TripperPrefs.BOTTOM_REM_DIST.equals(savedBottom)) rbBottomTimeLeft.setChecked(true);
         else if (TripperPrefs.BOTTOM_BLANK.equals(savedBottom)) rbBottomBlank.setChecked(true);
         else rbBottomEta.setChecked(true);
         rgBottomLine.setOnCheckedChangeListener((g, id) -> {
             if (id == R.id.rbBottomTrip) prefs.setBottomLineMode(TripperPrefs.BOTTOM_TRIP);
-            else if (id == R.id.rbBottomTimeLeft) prefs.setBottomLineMode(TripperPrefs.BOTTOM_TIME_LEFT);
+            else if (id == R.id.rbBottomTimeLeft) prefs.setBottomLineMode(TripperPrefs.BOTTOM_REM_DIST);
             else if (id == R.id.rbBottomBlank) prefs.setBottomLineMode(TripperPrefs.BOTTOM_BLANK);
             else prefs.setBottomLineMode(TripperPrefs.BOTTOM_ETA);
             if (coordinator != null) coordinator.updateScreenAndMirror();
@@ -542,6 +542,14 @@ public class MainActivity extends Activity implements TripperBridge.Listener, Di
         cbAutoCallAlerts = findViewById(R.id.cbAutoCallAlerts);
         cbAutoCallAlerts.setChecked(prefs.isAutoCallAlertsEnabled());
         cbAutoCallAlerts.setOnCheckedChangeListener((b, c) -> prefs.setAutoCallAlertsEnabled(c));
+
+        cbCallVoiceAnnounce = findViewById(R.id.cbCallVoiceAnnounce);
+        cbCallVoiceAnnounce.setChecked(prefs.isCallVoiceAnnounceEnabled());
+        cbCallVoiceAnnounce.setOnCheckedChangeListener((b, c) -> prefs.setCallVoiceAnnounceEnabled(c));
+
+        cbCallVoiceBtOnly = findViewById(R.id.cbCallVoiceBtOnly);
+        cbCallVoiceBtOnly.setChecked(prefs.isCallVoiceBtOnly());
+        cbCallVoiceBtOnly.setOnCheckedChangeListener((b, c) -> prefs.setCallVoiceBtOnly(c));
 
         cbVoiceAlerts = findViewById(R.id.cbVoiceAlerts);
         cbVoiceAlerts.setChecked(prefs.isVoiceAlertsEnabled());
@@ -1200,7 +1208,7 @@ public class MainActivity extends Activity implements TripperBridge.Listener, Di
 
     private String generateReportString() {
         StringBuilder sb = new StringBuilder();
-        sb.append("=== OpenTripper v0.8.0 Diagnostic report ===\n");
+        sb.append("=== OpenTripper v0.8.1 Diagnostic report ===\n");
         sb.append("Device: ").append(Build.MANUFACTURER).append(" ").append(Build.MODEL).append(" (API ").append(Build.VERSION.SDK_INT).append(")\n");
         sb.append("Date/time: ").append(new Date()).append("\n");
         sb.append("BLE status: ").append(bridge != null ? bridge.getState().name() : "N/A").append("\n");

@@ -16,7 +16,7 @@ public final class TripperPrefs {
 
     public static final String BOTTOM_ETA = "ETA";
     public static final String BOTTOM_TRIP = "TRIP";
-    public static final String BOTTOM_TIME_LEFT = "TIME_LEFT";
+    public static final String BOTTOM_REM_DIST = "REM_DIST";
     public static final String BOTTOM_BLANK = "BLANK";
 
     private final SharedPreferences prefs;
@@ -52,7 +52,11 @@ public final class TripperPrefs {
     public boolean isHighwayLedProfile() { return prefs.getBoolean("led_highway", false); }
     public void setHighwayLedProfile(boolean highway) { prefs.edit().putBoolean("led_highway", highway).apply(); }
 
-    public String getBottomLineMode() { return prefs.getString("bottom_line_mode", BOTTOM_ETA); }
+    public String getBottomLineMode() {
+        String m = prefs.getString("bottom_line_mode", BOTTOM_ETA);
+        if ("TIME_LEFT".equalsIgnoreCase(m)) return BOTTOM_REM_DIST;
+        return m;
+    }
     public void setBottomLineMode(String mode) { prefs.edit().putString("bottom_line_mode", mode).apply(); }
 
     public boolean isSecondaryIconEnabled() { return prefs.getBoolean("secondary_icon_enabled", true); }
@@ -63,6 +67,12 @@ public final class TripperPrefs {
 
     public boolean isAutoCallAlertsEnabled() { return prefs.getBoolean("auto_call_alerts", true); }
     public void setAutoCallAlertsEnabled(boolean v) { prefs.edit().putBoolean("auto_call_alerts", v).apply(); }
+
+    public boolean isCallVoiceAnnounceEnabled() { return prefs.getBoolean("call_voice_announce", false); }
+    public void setCallVoiceAnnounceEnabled(boolean v) { prefs.edit().putBoolean("call_voice_announce", v).apply(); }
+
+    public boolean isCallVoiceBtOnly() { return prefs.getBoolean("call_voice_bt_only", true); }
+    public void setCallVoiceBtOnly(boolean v) { prefs.edit().putBoolean("call_voice_bt_only", v).apply(); }
 
     public boolean isLowBatteryAlertEnabled() { return prefs.getBoolean("low_battery_alert", true); }
     public void setLowBatteryAlertEnabled(boolean v) { prefs.edit().putBoolean("low_battery_alert", v).apply(); }

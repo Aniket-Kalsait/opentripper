@@ -13,10 +13,8 @@ import android.os.Build;
 import android.os.IBinder;
 
 /**
- * Serviço de Segundo Plano (Foreground Service) do OpenTripper.
- * 
- * Permite que a navegação e o velocímetro continuem funcionando
- * com a tela do celular apagada no bolso da jaqueta do motociclista.
+ * Foreground Service for OpenTripper.
+ * Stops completely (and removes notification) when cleared from Recents.
  */
 public class TripperService extends Service implements TripperBridge.Listener {
 
@@ -40,10 +38,13 @@ public class TripperService extends Service implements TripperBridge.Listener {
     private DisplayCoordinator displayCoordinator;
     private SharedPreferences prefs;
     private TripperBridge.Listener uiListener = null;
+    private volatile boolean shuttingDown = false;
+    private volatile boolean foregroundStarted = false;
 
     @Override
     public void onCreate() {
         super.onCreate();
+        shuttingDown = false;
         instance = this;
         prefs = getSharedPreferences("opentripper_prefs", Context.MODE_PRIVATE);
 
@@ -57,8 +58,11 @@ public class TripperService extends Service implements TripperBridge.Listener {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        if (shuttingDown) return START_NOT_STICKY;
+
         try {
             startForeground(NOTIFICATION_ID, buildForegroundNotification("Waiting for the bike..."));
+            foregroundStarted = true;
         } catch (SecurityException se) {
             onLog("Foreground service permission missing: " + se.getMessage(), "err");
         }
@@ -74,17 +78,27 @@ public class TripperService extends Service implements TripperBridge.Listener {
 
     @Override
     public void onTaskRemoved(Intent rootIntent) {
-        // Stop everything immediately when the user swipes OpenTripper away from Recents.
-        if (displayCoordinator != null) {
-            displayCoordinator.shutdown();
-        }
-        if (bridge != null) {
-            bridge.disconnect();
-        }
+        shutdownCompletely();
+        super.onTaskRemoved(rootIntent);
+    }
+
+    private synchronized void shutdownCompletely() {
+        if (shuttingDown) return;
+        shuttingDown = true;
+        uiListener = null;
         if (instance == this) {
             instance = null;
         }
-        TripperWidgetProvider.refreshAll(this);
+
+        // 1. Stop bridge FIRST with listener nulled so no async DISCONNECTED callback re-posts notification!
+        if (bridge != null) {
+            bridge.shutdown();
+        }
+        // 2. Stop GPS, sensors, receivers, crash detector, TTS, GPX replay
+        if (displayCoordinator != null) {
+            displayCoordinator.shutdown();
+        }
+        // 3. Remove foreground notification and cancel explicitly
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                 stopForeground(STOP_FOREGROUND_REMOVE);
@@ -92,15 +106,18 @@ public class TripperService extends Service implements TripperBridge.Listener {
                 stopForeground(true);
             }
         } catch (Throwable ignored) {}
+        foregroundStarted = false;
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm != null) {
             nm.cancel(NOTIFICATION_ID);
+            nm.cancelAll();
         }
+        TripperWidgetProvider.refreshAll(this);
         stopSelf();
-        super.onTaskRemoved(rootIntent);
     }
 
     public void updateNotificationStatus(String text) {
+        if (shuttingDown || !foregroundStarted) return;
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm != null) {
             nm.notify(NOTIFICATION_ID, buildForegroundNotification(text));
@@ -129,33 +146,27 @@ public class TripperService extends Service implements TripperBridge.Listener {
 
     @Override
     public void onDestroy() {
+        shutdownCompletely();
         super.onDestroy();
-        if (instance == this) {
-            instance = null;
-        }
-        if (displayCoordinator != null) {
-            displayCoordinator.shutdown();
-        }
-        if (bridge != null) {
-            bridge.disconnect();
-        }
     }
 
     @Override
     public void onStateChanged(TripperBridge.State state) {
+        if (shuttingDown) return;
+
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         if (state == TripperBridge.State.CONNECTED) {
             if (displayCoordinator != null) {
                 displayCoordinator.onConnected();
             }
-            if (nm != null) {
+            if (foregroundStarted && nm != null) {
                 nm.notify(NOTIFICATION_ID, buildForegroundNotification("🟢 Connected to Tripper Pod (Hunter 350)"));
             }
         } else if (state == TripperBridge.State.DISCONNECTED) {
             if (displayCoordinator != null) {
                 displayCoordinator.onDisconnected();
             }
-            if (nm != null) {
+            if (foregroundStarted && nm != null) {
                 nm.notify(NOTIFICATION_ID, buildForegroundNotification("🔴 Bike disconnected. Services paused."));
             }
         }
@@ -168,6 +179,7 @@ public class TripperService extends Service implements TripperBridge.Listener {
 
     @Override
     public void onLog(String message, String type) {
+        if (shuttingDown) return;
         if (uiListener != null) {
             uiListener.onLog(message, type);
         }
@@ -180,7 +192,7 @@ public class TripperService extends Service implements TripperBridge.Listener {
                 "OpenTripper connection service",
                 NotificationManager.IMPORTANCE_LOW
             );
-            channel.setDescription("Keeps the Tripper Pod connected while the phone is in your pocket");
+            channel.setDescription("Keeps the Tripper Pod connected while riding");
             channel.setShowBadge(false);
             NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
             if (nm != null) {

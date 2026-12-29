@@ -27,6 +27,7 @@ public class TurnByTurnService extends NotificationListenerService {
         public final int distanceValue;
         public final int distanceUnit; // 0x01 = metros, 0x02 = km x 10
         public final int distanceMeters;
+        public final int remainingDistanceMeters; // Total remaining distance to destination (-1 if unknown)
         public final int nextIconCode; // Seta pequena (Byte [7]) ou NEXT_NONE (0xFF)
         public final int etaHour;
         public final int etaMinute;
@@ -36,10 +37,16 @@ public class TurnByTurnService extends NotificationListenerService {
 
         public NavStep(int iconCode, int distanceValue, int distanceUnit, int distanceMeters,
                        int nextIconCode, int etaHour, int etaMinute, String rawTitle, String rawText) {
+            this(iconCode, distanceValue, distanceUnit, distanceMeters, -1, nextIconCode, etaHour, etaMinute, rawTitle, rawText);
+        }
+
+        public NavStep(int iconCode, int distanceValue, int distanceUnit, int distanceMeters, int remainingDistanceMeters,
+                       int nextIconCode, int etaHour, int etaMinute, String rawTitle, String rawText) {
             this.iconCode = iconCode;
             this.distanceValue = distanceValue;
             this.distanceUnit = distanceUnit;
             this.distanceMeters = distanceMeters;
+            this.remainingDistanceMeters = remainingDistanceMeters;
             this.nextIconCode = nextIconCode;
             this.etaHour = etaHour;
             this.etaMinute = etaMinute;
@@ -265,7 +272,7 @@ public class TurnByTurnService extends NotificationListenerService {
             // If text fell back to straight and bitmap matcher has a stronger learned/classified arrow, use it
             if (step.iconCode == TripperProtocol.MANEUVER_STRAIGHT && iconMatch.suggestedOpcode >= 0) {
                 step = new NavStep(iconMatch.suggestedOpcode, step.distanceValue, step.distanceUnit,
-                        step.distanceMeters, step.nextIconCode, step.etaHour, step.etaMinute, step.rawTitle, step.rawText);
+                        step.distanceMeters, step.remainingDistanceMeters, step.nextIconCode, step.etaHour, step.etaMinute, step.rawTitle, step.rawText);
             } else if (iconFingerprint != 0 && step.iconCode != TripperProtocol.MANEUVER_STRAIGHT) {
                 NavIconMatcher.learn(iconFingerprint, step.iconCode);
             }
@@ -313,23 +320,36 @@ public class TurnByTurnService extends NotificationListenerService {
         Bundle extras = notification.extras;
         String title = getExtraString(extras, Notification.EXTRA_TITLE, "android.title.big");
         String text = getExtraString(extras, Notification.EXTRA_TEXT, Notification.EXTRA_BIG_TEXT);
-        String combined = (title + " " + text).toLowerCase(java.util.Locale.US);
+        String subText = getExtraString(extras, Notification.EXTRA_SUB_TEXT, Notification.EXTRA_INFO_TEXT);
+        String combined = (title + " " + text + " " + subText).toLowerCase(java.util.Locale.US);
 
-        boolean ended = combined.contains("missed call")
+        // Explicitly reject outgoing, dialing, ongoing, and ended calls.
+        boolean isOutgoingOrEnded = combined.contains("missed call")
                 || combined.contains("call ended")
                 || combined.contains("declined")
-                || combined.contains("ongoing call")
+                || combined.contains("answered")
+                || combined.contains("ongoing")
                 || combined.contains("call in progress")
+                || combined.contains("in call")
+                || combined.contains("dialing")
+                || combined.contains("dialling")
+                || combined.contains("outgoing")
+                || combined.contains("you called")
+                || combined.contains("connecting")
+                || combined.contains("hang up")
                 || combined.contains("mute")
                 || combined.contains("speaker")
-                || combined.contains("in call");
-        boolean ringing = combined.contains("incoming")
-                || combined.contains("ringing")
-                || combined.contains("voice call")
-                || combined.contains("video call")
-                || (isCallCategory && !ended && notification.fullScreenIntent != null);
+                || combined.contains("on hold")
+                || combined.contains("calling…")
+                || combined.contains("calling...");
 
-        if (ringing && !ended) {
+        boolean hasAnswerAction = hasIncomingCallAction(notification);
+        boolean explicitIncomingText = combined.contains("incoming")
+                || combined.contains("is calling")
+                || combined.contains("wants to call");
+        boolean isRingingIncoming = hasAnswerAction || explicitIncomingText;
+
+        if (isRingingIncoming && !isOutgoingOrEnded) {
             String callerName = extractCallerName(extras, title, text);
             String source = getCallAppLabel(pkg);
             activeCallKey = sbn.getKey();
@@ -345,9 +365,21 @@ public class TurnByTurnService extends NotificationListenerService {
             return true;
         }
 
-        if (activeCallKey != null && activeCallKey.equals(sbn.getKey()) && ended) {
+        if (activeCallKey != null && activeCallKey.equals(sbn.getKey()) && isOutgoingOrEnded) {
             clearActiveCall("call state changed (" + text + ")");
             return true;
+        }
+        return false;
+    }
+
+    private boolean hasIncomingCallAction(Notification notification) {
+        if (notification == null || notification.actions == null) return false;
+        for (Notification.Action a : notification.actions) {
+            if (a == null || a.title == null) continue;
+            String label = a.title.toString().toLowerCase(java.util.Locale.US);
+            if (label.contains("answer") || label.contains("accept") || label.contains("pick up") || label.contains("decline") || label.contains("reject")) {
+                return true;
+            }
         }
         return false;
     }
@@ -614,7 +646,37 @@ public class TurnByTurnService extends NotificationListenerService {
             iconCode = TripperProtocol.MANEUVER_STRAIGHT; // 0x09
         }
 
-        return new NavStep(iconCode, distanceValue, distanceUnit, distanceMeters, nextIconCode, etaHour, etaMin, title, text);
+        // Parse total remaining distance (Google Maps puts summary in subText like "24 min • 12.4 km • 1:15 PM")
+        int remainingDistMeters = -1;
+        String remSource = (subText + " " + summary).toLowerCase(java.util.Locale.US);
+        Matcher remMatcher = Pattern.compile("(\\d+([.,]\\d+)?)\\s*(m|km|metros|metro|quilômetros|quilômetro|ft|feet|pés|pé|mi|milhas|milha)\\b(?!/h)", Pattern.CASE_INSENSITIVE).matcher(remSource);
+        while (remMatcher.find()) {
+            remainingDistMeters = parseDistanceMeters(remMatcher.group(1), remMatcher.group(3));
+        }
+        if (remainingDistMeters < 0 && !TextUtils.isEmpty(extrasText)) {
+            Matcher allM = Pattern.compile("(\\d+([.,]\\d+)?)\\s*(m|km)\\b(?!/h)", Pattern.CASE_INSENSITIVE).matcher(extrasText.toLowerCase(java.util.Locale.US));
+            while (allM.find()) {
+                int cand = parseDistanceMeters(allM.group(1), allM.group(3));
+                if (cand > 0 && cand != distanceMeters) {
+                    remainingDistMeters = cand;
+                }
+            }
+        }
+
+        return new NavStep(iconCode, distanceValue, distanceUnit, distanceMeters, remainingDistMeters, nextIconCode, etaHour, etaMin, title, text);
+    }
+
+    private static int parseDistanceMeters(String numStrRaw, String unitStrRaw) {
+        try {
+            float rawVal = Float.parseFloat(numStrRaw.replace(",", "."));
+            String u = unitStrRaw.toLowerCase(java.util.Locale.US);
+            if (u.startsWith("k")) return Math.round(rawVal * 1000.0f);
+            if (u.startsWith("mi")) return Math.round(rawVal * 1609.34f);
+            if (u.startsWith("f") || u.startsWith("p")) return Math.round(rawVal * 0.3048f);
+            return Math.round(rawVal);
+        } catch (Exception ignored) {
+            return -1;
+        }
     }
 
     private static int parseRoundaboutExitNumber(String text) {
@@ -639,19 +701,19 @@ public class TurnByTurnService extends NotificationListenerService {
         NavStep step;
         switch (simulationStepIndex) {
             case 1:
-                step = parseNavigation("In 600 m", "Continue onto flyover", "18:42", "", "");
+                step = parseNavigation("In 600 m", "Continue onto flyover", "22 min • 12.4 km • 18:42", "", "");
                 break;
             case 2:
-                step = parseNavigation("In 350 m", "Keep left onto service road", "18:43", "", "");
+                step = parseNavigation("In 350 m", "Keep left onto service road", "19 min • 10.8 km • 18:43", "", "");
                 break;
             case 3:
-                step = parseNavigation("In 180 m", "At the chowk take the 2nd exit", "18:45", "", "");
+                step = parseNavigation("In 180 m", "At the chowk take the 2nd exit", "15 min • 8.2 km • 18:45", "", "");
                 break;
             case 4:
-                step = parseNavigation("In 80 m", "Turn right - speed camera ahead", "18:46", "", "");
+                step = parseNavigation("In 80 m", "Turn right - speed camera ahead", "6 min • 2.4 km • 18:46", "", "");
                 break;
             case 5:
-                step = parseNavigation("You have arrived", "Destination on the left", "18:47", "", "");
+                step = parseNavigation("You have arrived", "Destination on the left", "0 min • 0 m • 18:47", "", "");
                 break;
             default:
                 lastActiveStep = null;

@@ -557,6 +557,12 @@ public class TripperBridge {
         }
     }
 
+    public void shutdown() {
+        this.listener = null;
+        disconnect();
+        mainHandler.removeCallbacksAndMessages(null);
+    }
+
     public void disconnect() {
         userInitiatedDisconnect = true;
         cancelReconnect();

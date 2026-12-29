@@ -33,7 +33,7 @@ jobs:
 
       - name: Rename APK
         run: |
-          cp app/build/outputs/apk/release/app-release.apk opentripper-v0.8.0.apk
+          cp app/build/outputs/apk/release/app-release.apk opentripper-v0.8.1.apk
           cp app/build/outputs/apk/release/app-release.apk opentripper.apk
           ls -la opentripper*.apk
 
@@ -47,14 +47,16 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release delete v0.8.0 --yes || true
+          gh release delete v0.8.1 --yes || true
           cat << EOF > release_notes.md
-          ### What's new in OpenTripper v0.8.0:
-          - **Smart Partial Refill (₹200 / ₹350 / ₹500 / ₹1000 / Custom ₹ or Liters / Full Tank):** Tracks actual liters remaining instead of assuming a full tank every refill.
-          - **Live India Petrol Price Check (\`fuelrate.in\`, 107 cities, keyless, 24h cache, offline fallback):** Automatically checks live city petrol price on refill and **asks you if it mismatches your saved price** (*Use Live / Custom ₹/L / Keep Saved*).
-          - **City / ₹/L Picker** right on the Cruise tab showing live tank level (e.g. \`6.2 / 13.0 L @ 36 km/L\`) and current petrol rate.
+          ### What's new in OpenTripper v0.8.1:
+          - **Clean GPS-Only Speedometer:** Uses hardware GPS Doppler speed only (no noisy \`NETWORK_PROVIDER\` jumps) and sends blank icon (\`0xFF\`) + blank bottom line — **shows speed only, nothing extra**.
+          - **Bottom Line \`Rem km\`:** Replaced \`Left\` time with **total remaining distance** parsed from navigation summaries (\`bytes [11..13]\`).
+          - **Fixed Pocket Night Mode:** \`AUTO\` mode now uses solar hours (\`18:30–06:00\`) only instead of the light sensor, so putting the phone in a dark pocket never flips to Night Mode.
+          - **Caller Name Voice Toggles + Incoming-Only Filter:** Added toggles for *Speak caller name aloud* (default OFF) and *Bluetooth audio only* (default ON), and strictly filtered out **outgoing / dialing / active** calls.
+          - **Fixed Lingering Notification on Recents Clear:** Added \`shuttingDown\` guard + \`bridge.shutdown()\` so disconnecting during \`onTaskRemoved()\` / \`onDestroy()\` can never re-post the persistent notification.
           - Download: \`https://github.com/${{ github.repository }}/releases/latest/download/opentripper.apk\`
           EOF
-          gh release create v0.8.0 opentripper-v0.8.0.apk opentripper.apk \
-            --title "OpenTripper v0.8.0 - Smart Partial Refill & Live Fuel Prices" \
+          gh release create v0.8.1 opentripper-v0.8.1.apk opentripper.apk \
+            --title "OpenTripper v0.8.1 - Speedometer, Rem km, Pocket Night & Call Fixes" \
             --notes-file release_notes.md

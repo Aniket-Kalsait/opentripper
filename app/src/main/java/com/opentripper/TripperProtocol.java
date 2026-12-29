@@ -233,14 +233,12 @@ public final class TripperProtocol {
     /**
      * Resolves day/night theme:
      * - "DAY" -> false, "NIGHT" -> true
-     * - "AUTO" -> ambientLux < 15 (if >= 0) OR India solar window 18:30..06:00
+     * - "AUTO" -> India solar schedule (18:30..06:00). Ignores ambient light sensor
+     *   so putting the phone inside a dark pocket during daytime never flips to Night Mode.
      */
     public static boolean resolveNightMode(String mode, float ambientLux, int hour24, int minute) {
         if ("NIGHT".equalsIgnoreCase(mode)) return true;
         if ("DAY".equalsIgnoreCase(mode)) return false;
-        if (ambientLux >= 0.0f) {
-            return ambientLux < 15.0f;
-        }
         int mins = hour24 * 60 + minute;
         return mins >= (18 * 60 + 30) || mins < (6 * 60);
     }
@@ -309,6 +307,12 @@ public final class TripperProtocol {
     public static byte[] buildNavFullPacket(int iconCode, int distanceVal, int distanceUnit, int byte6Intensity,
                                             int nextIconCode, int etaHour, int etaMinute,
                                             String bottomMode, float tripDistanceKm) {
+        return buildNavFullPacket(iconCode, distanceVal, distanceUnit, byte6Intensity, nextIconCode, etaHour, etaMinute, bottomMode, tripDistanceKm, -1);
+    }
+
+    public static byte[] buildNavFullPacket(int iconCode, int distanceVal, int distanceUnit, int byte6Intensity,
+                                            int nextIconCode, int etaHour, int etaMinute,
+                                            String bottomMode, float tripDistanceKm, int remDistMeters) {
         byte[] pkt = new byte[18];
         pkt[0] = 0x10;
         pkt[1] = 0x11;
@@ -322,7 +326,18 @@ public final class TripperProtocol {
         pkt[9] = (byte) 0xFF;
         pkt[10] = 0x41;
 
-        if ("TRIP".equalsIgnoreCase(bottomMode)) {
+        if ("REM_DIST".equalsIgnoreCase(bottomMode)) {
+            if (remDistMeters >= 0) {
+                int[] encRem = encodeDistance(remDistMeters);
+                pkt[11] = (byte) encRem[0];
+                pkt[12] = (byte) encRem[1];
+                pkt[13] = (byte) encRem[2];
+            } else {
+                pkt[11] = (byte) 0xFF;
+                pkt[12] = (byte) 0xFF;
+                pkt[13] = (byte) 0xFF;
+            }
+        } else if ("TRIP".equalsIgnoreCase(bottomMode)) {
             int tripTenths = Math.round(tripDistanceKm * 10.0f);
             if (tripTenths > 0 && tripTenths < 9999) {
                 pkt[11] = (byte) ((tripTenths >> 8) & 0xFF);
@@ -338,7 +353,6 @@ public final class TripperProtocol {
             pkt[12] = (byte) 0xFF;
             pkt[13] = (byte) 0xFF;
         } else if ("TIME_LEFT".equalsIgnoreCase(bottomMode) && etaHour >= 0 && etaHour <= 23 && etaMinute >= 0 && etaMinute <= 59) {
-            // Reuses HH:MM bottom-line slot for remaining duration when available
             pkt[11] = (byte) etaHour;
             pkt[12] = (byte) etaMinute;
             pkt[13] = 0x00;
@@ -356,39 +370,30 @@ public final class TripperProtocol {
     }
 
     /**
-     * Pacote do Modo Cruzeiro: Velocímetro Digital Emulado com hodômetro na linha inferior.
-     * Como o firmware do Tripper Pod não possui tela nativa de 'km/h', usamos o campo
-     * de metragem com unidade inteira (m) para exibir a velocidade numérica em tempo real.
+     * Cruise Speedometer Packet: shows ONLY speed, with blank icon (0xFF)
+     * and blank bottom line (0xFF 0xFF 0xFF) — nothing extra on the pod.
      */
     public static byte[] buildSpeedometerPacket(int speedKmH, float tripDistanceKm) {
         return buildSpeedometerPacket(speedKmH, tripDistanceKm, false);
     }
 
     public static byte[] buildSpeedometerPacket(int speedKmH, float tripDistanceKm, boolean night) {
+        int safeSpeed = Math.max(0, Math.min(299, speedKmH));
         byte[] pkt = new byte[18];
         pkt[0] = 0x10;
         pkt[1] = 0x11;
-        pkt[2] = (byte) MANEUVER_STRAIGHT; // 0x09 Seta para cima (direção de cruzeiro)
-        pkt[3] = (byte) ((speedKmH >> 8) & 0xFF);
-        pkt[4] = (byte) (speedKmH & 0xFF);
-        pkt[5] = 0x01; // Unidade 'm' no visor métrico
+        pkt[2] = (byte) NEXT_NONE; // 0xFF Blank icon (no straight arrow)
+        pkt[3] = (byte) ((safeSpeed >> 8) & 0xFF);
+        pkt[4] = (byte) (safeSpeed & 0xFF);
+        pkt[5] = 0x01;
         pkt[6] = (byte) (night ? 0x01 : 0x00);
         pkt[7] = (byte) 0xFF;
         pkt[8] = (byte) 0xFF;
         pkt[9] = (byte) 0xFF;
         pkt[10] = 0x41;
-
-        int tripTenths = Math.round(tripDistanceKm * 10.0f);
-        if (tripTenths > 0 && tripTenths < 9999) {
-            pkt[11] = (byte) ((tripTenths >> 8) & 0xFF);
-            pkt[12] = (byte) (tripTenths & 0xFF);
-            pkt[13] = 0x02; // Unidade 2 = km x 10
-        } else {
-            pkt[11] = (byte) 0xFF;
-            pkt[12] = (byte) 0xFF;
-            pkt[13] = (byte) 0xFF;
-        }
-
+        pkt[11] = (byte) 0xFF; // Blank bottom line (speed only)
+        pkt[12] = (byte) 0xFF;
+        pkt[13] = (byte) 0xFF;
         return withCrc(pkt);
     }
 
