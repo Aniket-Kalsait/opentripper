@@ -33,7 +33,7 @@ jobs:
 
       - name: Rename APK
         run: |
-          cp app/build/outputs/apk/release/app-release.apk opentripper-v0.7.1.apk
+          cp app/build/outputs/apk/release/app-release.apk opentripper-v0.8.0.apk
           cp app/build/outputs/apk/release/app-release.apk opentripper.apk
           ls -la opentripper*.apk
 
@@ -47,13 +47,14 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release delete v0.7.1 --yes || true
+          gh release delete v0.8.0 --yes || true
           cat << EOF > release_notes.md
-          ### What's new in OpenTripper v0.7.1:
-          - **Stop on Clear from Recents:** Swiping OpenTripper away from Recents now immediately disconnects BLE, stops GPS/sensors/TTS, removes the notification, and stops the service (\`stopWithTask="true"\`, \`START_NOT_STICKY\`, \`onTaskRemoved()\`). \`TurnByTurnService\` also pauses completely while \`TripperService\` is stopped.
-          - **High-Contrast Checkboxes & Radio Buttons:** Added \`@color/toggle_tint\` (bright cyan checked \`#00C2D9\`, crisp light slate unchecked \`#A8B8D0\`) across all 21 checkboxes and radio buttons for dark backgrounds.
+          ### What's new in OpenTripper v0.8.0:
+          - **Smart Partial Refill (₹200 / ₹350 / ₹500 / ₹1000 / Custom ₹ or Liters / Full Tank):** Tracks actual liters remaining instead of assuming a full tank every refill.
+          - **Live India Petrol Price Check (\`fuelrate.in\`, 107 cities, keyless, 24h cache, offline fallback):** Automatically checks live city petrol price on refill and **asks you if it mismatches your saved price** (*Use Live / Custom ₹/L / Keep Saved*).
+          - **City / ₹/L Picker** right on the Cruise tab showing live tank level (e.g. \`6.2 / 13.0 L @ 36 km/L\`) and current petrol rate.
           - Download: \`https://github.com/${{ github.repository }}/releases/latest/download/opentripper.apk\`
           EOF
-          gh release create v0.7.1 opentripper-v0.7.1.apk opentripper.apk \
-            --title "OpenTripper v0.7.1 - Stop on Recents & Dark UI Contrast" \
+          gh release create v0.8.0 opentripper-v0.8.0.apk opentripper.apk \
+            --title "OpenTripper v0.8.0 - Smart Partial Refill & Live Fuel Prices" \
             --notes-file release_notes.md

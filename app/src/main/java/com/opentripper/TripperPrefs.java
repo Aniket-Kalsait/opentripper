@@ -105,6 +105,43 @@ public final class TripperPrefs {
     public float getKmSinceService() { return prefs.getFloat("km_since_service", 0.0f); }
     public void setKmSinceService(float km) { prefs.edit().putFloat("km_since_service", Math.max(0f, km)).apply(); }
 
+    // --- Fuel Remaining & Live Petrol Price (India) ---
+    public float getFuelRemainingLiters() {
+        if (!prefs.contains("fuel_remaining_liters")) {
+            float full = getTankCapacityLiters();
+            float used = getKmSinceRefill() / Math.max(1f, getAvgKmPerLiter());
+            return Math.max(0f, Math.min(full, full - used));
+        }
+        return Math.max(0f, prefs.getFloat("fuel_remaining_liters", getTankCapacityLiters()));
+    }
+    public void setFuelRemainingLiters(float liters) {
+        float capped = Math.max(0f, Math.min(getTankCapacityLiters(), liters));
+        prefs.edit().putFloat("fuel_remaining_liters", capped).apply();
+    }
+
+    public String getFuelCityKey() { return prefs.getString("fuel_city_key", "pune"); }
+    public String getFuelCityName() { return prefs.getString("fuel_city_name", "Pune"); }
+    public void setFuelCity(String key, String displayName) {
+        prefs.edit()
+                .putString("fuel_city_key", key != null ? key.trim().toLowerCase(java.util.Locale.US) : "pune")
+                .putString("fuel_city_name", displayName != null ? displayName.trim() : "Pune")
+                .apply();
+    }
+
+    public float getPetrolPricePerLiter() { return prefs.getFloat("petrol_price_per_l", 111.90f); }
+    public void setPetrolPricePerLiter(float price) {
+        if (price > 0f) prefs.edit().putFloat("petrol_price_per_l", price).apply();
+    }
+
+    public String getPetrolPriceAsOf() { return prefs.getString("petrol_price_as_of", "default"); }
+    public void setPetrolPriceAsOf(String asOf) { prefs.edit().putString("petrol_price_as_of", asOf != null ? asOf : "").apply(); }
+
+    public String getCachedPricesJson() { return prefs.getString("cached_fuel_prices_json", ""); }
+    public long getCachedPricesTs() { return prefs.getLong("cached_fuel_prices_ts", 0L); }
+    public void setCachedPricesJson(String json, long ts) {
+        prefs.edit().putString("cached_fuel_prices_json", json != null ? json : "").putLong("cached_fuel_prices_ts", ts).apply();
+    }
+
     public String getLastRideSummary() { return prefs.getString("last_ride_summary", "No rides recorded yet"); }
     public void setLastRideSummary(String summary) { prefs.edit().putString("last_ride_summary", summary != null ? summary : "").apply(); }
 }

@@ -792,10 +792,19 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="6dp"
-                        android:text="Est. fuel range: ~468 km (13 L @ 36 km/L)"
+                        android:text="Est. fuel range: ~468 km (13.0 / 13.0 L @ 36 km/L)"
                         android:textColor="#22C785"
                         android:textSize="13sp"
                         android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvFuelPriceInfo"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="Pune • Petrol ₹111.90/L (default)"
+                        android:textColor="#8B9BB4"
+                        android:textSize="11sp" />
 
                     <TextView
                         android:id="@+id/tvChainRemaining"
@@ -846,15 +855,32 @@
                             android:text="🔧 Service" />
                     </LinearLayout>
 
-                    <Button
-                        android:id="@+id/btnResetTrip"
-                        style="?android:attr/buttonStyleSmall"
+                    <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="6dp"
-                        android:backgroundTint="#232F42"
-                        android:text="↺ Reset session trip"
-                        android:textColor="#E8EDF3" />
+                        android:orientation="horizontal">
+                        <Button
+                            android:id="@+id/btnFuelCityPrice"
+                            style="?android:attr/buttonStyleSmall"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:layout_marginEnd="4dp"
+                            android:backgroundTint="#1E3A5F"
+                            android:text="🏙 City / ₹/L"
+                            android:textColor="#E8EDF3" />
+                        <Button
+                            android:id="@+id/btnResetTrip"
+                            style="?android:attr/buttonStyleSmall"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:layout_marginStart="4dp"
+                            android:backgroundTint="#232F42"
+                            android:text="↺ Reset trip"
+                            android:textColor="#E8EDF3" />
+                    </LinearLayout>
 
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -1265,7 +1291,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
-                        android:text="OpenTripper v0.7.1 • GitHub Open Source"
+                        android:text="OpenTripper v0.8.0 • GitHub Open Source"
                         android:textColor="#00C2D9"
                         android:textSize="10sp" />
                 </LinearLayout>

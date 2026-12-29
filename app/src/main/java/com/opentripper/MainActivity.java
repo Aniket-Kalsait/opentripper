@@ -92,8 +92,8 @@ public class MainActivity extends Activity implements TripperBridge.Listener, Di
     private TextView tvCruiseSpeedLarge, tvCruiseBearing, tvCruiseTrip;
     private RadioGroup rgCruiseMode;
     private RadioButton rbSpeedometer, rbCompass, rbFuelRange;
-    private TextView tvFuelRange, tvChainRemaining, tvServiceRemaining;
-    private Button btnRefillTank, btnChainLubed, btnServiced, btnResetTrip, btnSaveFuelSpec;
+    private TextView tvFuelRange, tvFuelPriceInfo, tvChainRemaining, tvServiceRemaining;
+    private Button btnRefillTank, btnFuelCityPrice, btnChainLubed, btnServiced, btnResetTrip, btnSaveFuelSpec;
     private EditText etTankLiters, etAvgKmpl;
 
     // Tab 4: Device & Settings
@@ -350,9 +350,11 @@ public class MainActivity extends Activity implements TripperBridge.Listener, Di
         rbFuelRange = findViewById(R.id.rbFuelRange);
 
         tvFuelRange = findViewById(R.id.tvFuelRange);
+        tvFuelPriceInfo = findViewById(R.id.tvFuelPriceInfo);
         tvChainRemaining = findViewById(R.id.tvChainRemaining);
         tvServiceRemaining = findViewById(R.id.tvServiceRemaining);
         btnRefillTank = findViewById(R.id.btnRefillTank);
+        btnFuelCityPrice = findViewById(R.id.btnFuelCityPrice);
         btnChainLubed = findViewById(R.id.btnChainLubed);
         btnServiced = findViewById(R.id.btnServiced);
         btnResetTrip = findViewById(R.id.btnResetTrip);
@@ -368,12 +370,8 @@ public class MainActivity extends Activity implements TripperBridge.Listener, Di
             }
         });
 
-        btnRefillTank.setOnClickListener(v -> {
-            prefs.setKmSinceRefill(0f);
-            refreshMaintenanceUi();
-            if (coordinator != null) coordinator.updateScreenAndMirror();
-            Toast.makeText(this, "Tank refill recorded!", Toast.LENGTH_SHORT).show();
-        });
+        btnRefillTank.setOnClickListener(v -> openSmartRefillDialog());
+        btnFuelCityPrice.setOnClickListener(v -> openCityPriceDialog());
 
         btnChainLubed.setOnClickListener(v -> {
             prefs.setKmSinceChainLube(0f);
@@ -785,16 +783,212 @@ public class MainActivity extends Activity implements TripperBridge.Listener, Di
         }
     }
 
+    private void openSmartRefillDialog() {
+        String cityName = prefs.getFuelCityName();
+        String cityKey = prefs.getFuelCityKey();
+        float savedPrice = prefs.getPetrolPricePerLiter();
+
+        // Check live petrol price first; prompt user if it mismatches saved price!
+        Toast.makeText(this, "Checking live petrol price for " + cityName + "...", Toast.LENGTH_SHORT).show();
+        FuelPriceHelper.fetchLivePrice(prefs, cityKey, true, new FuelPriceHelper.Callback() {
+            @Override
+            public void onPriceFetched(FuelPriceHelper.PriceResult live) {
+                if (FuelPriceHelper.isPriceMismatch(savedPrice, live.petrolPrice)) {
+                    showPriceMismatchDialog(savedPrice, live);
+                } else {
+                    prefs.setPetrolPricePerLiter(live.petrolPrice);
+                    prefs.setPetrolPriceAsOf(live.asOf);
+                    prefs.setFuelCity(live.cityKey, live.cityName);
+                    refreshMaintenanceUi();
+                    showRefillAmountDialog(live.petrolPrice, live.cityName, "live " + live.asOf);
+                }
+            }
+
+            @Override
+            public void onError(String message) {
+                showRefillAmountDialog(savedPrice, cityName, "saved / offline");
+            }
+        });
+    }
+
+    private void showPriceMismatchDialog(float savedPrice, FuelPriceHelper.PriceResult live) {
+        String msg = String.format(Locale.US,
+                "Petrol price mismatch for %s:\n\n• Saved price: ₹%.2f / L\n• Live price (%s): ₹%.2f / L\n\nWhich price should we use?",
+                live.cityName, savedPrice, live.asOf, live.petrolPrice);
+
+        new AlertDialog.Builder(this)
+                .setTitle("Petrol Price Changed")
+                .setMessage(msg)
+                .setPositiveButton(String.format(Locale.US, "Use Live (₹%.2f)", live.petrolPrice), (d, w) -> {
+                    prefs.setPetrolPricePerLiter(live.petrolPrice);
+                    prefs.setPetrolPriceAsOf(live.asOf);
+                    prefs.setFuelCity(live.cityKey, live.cityName);
+                    refreshMaintenanceUi();
+                    showRefillAmountDialog(live.petrolPrice, live.cityName, "live " + live.asOf);
+                })
+                .setNeutralButton("Custom ₹/L", (d, w) -> promptCustomPetrolPrice(live.cityKey, live.cityName, true))
+                .setNegativeButton(String.format(Locale.US, "Keep ₹%.2f", savedPrice), (d, w) ->
+                        showRefillAmountDialog(savedPrice, live.cityName, "saved"))
+                .show();
+    }
+
+    private void showRefillAmountDialog(float pricePerL, String cityName, String priceSource) {
+        float curL = prefs.getFuelRemainingLiters();
+        float capL = prefs.getTankCapacityLiters();
+        String[] options = {
+                String.format(Locale.US, "₹200  (+%.2f L)", FuelPriceHelper.computeLiters(200f, pricePerL)),
+                String.format(Locale.US, "₹350  (+%.2f L)", FuelPriceHelper.computeLiters(350f, pricePerL)),
+                String.format(Locale.US, "₹500  (+%.2f L)", FuelPriceHelper.computeLiters(500f, pricePerL)),
+                String.format(Locale.US, "₹1000 (+%.2f L)", FuelPriceHelper.computeLiters(1000f, pricePerL)),
+                "Custom ₹ amount",
+                "Custom liters",
+                String.format(Locale.US, "Full Tank (%.1f L)", capL)
+        };
+        String title = String.format(Locale.US, "Refill • %s ₹%.2f/L (%s) [%.1f/%.1f L]",
+                cityName, pricePerL, priceSource, curL, capL);
+
+        new AlertDialog.Builder(this)
+                .setTitle(title)
+                .setItems(options, (d, which) -> {
+                    switch (which) {
+                        case 0: applyRefillInr(200f, pricePerL); break;
+                        case 1: applyRefillInr(350f, pricePerL); break;
+                        case 2: applyRefillInr(500f, pricePerL); break;
+                        case 3: applyRefillInr(1000f, pricePerL); break;
+                        case 4: promptCustomRefillInput(true, pricePerL); break;
+                        case 5: promptCustomRefillInput(false, pricePerL); break;
+                        case 6:
+                            new BikeMaintenanceTracker(prefs).markRefilled();
+                            refreshMaintenanceUi();
+                            if (coordinator != null) coordinator.updateScreenAndMirror();
+                            Toast.makeText(this, "Full tank recorded!", Toast.LENGTH_SHORT).show();
+                            break;
+                    }
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void promptCustomRefillInput(boolean isInr, float pricePerL) {
+        final EditText input = new EditText(this);
+        input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        input.setHint(isInr ? "Enter amount in ₹ (e.g. 450)" : "Enter liters (e.g. 3.5)");
+        new AlertDialog.Builder(this)
+                .setTitle(isInr ? "Custom Refill (₹)" : "Custom Refill (Liters)")
+                .setView(input)
+                .setPositiveButton("Add Fuel", (d, w) -> {
+                    try {
+                        float val = Float.parseFloat(input.getText().toString().trim());
+                        if (val <= 0f) return;
+                        if (isInr) {
+                            applyRefillInr(val, pricePerL);
+                        } else {
+                            boolean capped = new BikeMaintenanceTracker(prefs).addFuelLiters(val);
+                            refreshMaintenanceUi();
+                            if (coordinator != null) coordinator.updateScreenAndMirror();
+                            Toast.makeText(this, String.format(Locale.US, "Added %.2f L%s", val, capped ? " (capped at full)" : ""), Toast.LENGTH_LONG).show();
+                        }
+                    } catch (Exception e) {
+                        Toast.makeText(this, "Enter a valid number.", Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void applyRefillInr(float amountInr, float pricePerL) {
+        BikeMaintenanceTracker tracker = new BikeMaintenanceTracker(prefs);
+        float liters = FuelPriceHelper.computeLiters(amountInr, pricePerL);
+        boolean capped = tracker.addFuelLiters(liters);
+        refreshMaintenanceUi();
+        if (coordinator != null) coordinator.updateScreenAndMirror();
+        Toast.makeText(this, String.format(Locale.US, "Added ₹%.0f (%.2f L @ ₹%.2f/L)%s",
+                amountInr, liters, pricePerL, capped ? " — capped at full tank" : ""), Toast.LENGTH_LONG).show();
+    }
+
+    private void openCityPriceDialog() {
+        String[] choices = {"Select Indian city (live)", "Enter custom ₹/L", "Force refresh live price"};
+        new AlertDialog.Builder(this)
+                .setTitle("Fuel City & Petrol Price")
+                .setItems(choices, (d, which) -> {
+                    if (which == 0) {
+                        Toast.makeText(this, "Loading city petrol prices...", Toast.LENGTH_SHORT).show();
+                        FuelPriceHelper.fetchAllCities(prefs, false, new FuelPriceHelper.CitiesCallback() {
+                            @Override
+                            public void onCitiesLoaded(List<FuelPriceHelper.CityItem> cities) {
+                                String[] labels = new String[cities.size()];
+                                for (int i = 0; i < cities.size(); i++) {
+                                    FuelPriceHelper.CityItem ci = cities.get(i);
+                                    labels[i] = String.format(Locale.US, "%s — ₹%.2f/L", ci.label, ci.petrolPrice);
+                                }
+                                new AlertDialog.Builder(MainActivity.this)
+                                        .setTitle("Pick city (" + cities.size() + ")")
+                                        .setItems(labels, (dd, idx) -> {
+                                            FuelPriceHelper.CityItem picked = cities.get(idx);
+                                            String nameOnly = picked.label.contains(",") ? picked.label.substring(0, picked.label.indexOf(",")) : picked.label;
+                                            prefs.setFuelCity(picked.key, nameOnly);
+                                            prefs.setPetrolPricePerLiter(picked.petrolPrice);
+                                            prefs.setPetrolPriceAsOf(picked.asOf);
+                                            refreshMaintenanceUi();
+                                            Toast.makeText(MainActivity.this, nameOnly + ": ₹" + String.format(Locale.US, "%.2f/L", picked.petrolPrice), Toast.LENGTH_SHORT).show();
+                                        })
+                                        .show();
+                            }
+
+                            @Override
+                            public void onError(String message) {
+                                Toast.makeText(MainActivity.this, message, Toast.LENGTH_LONG).show();
+                            }
+                        });
+                    } else if (which == 1) {
+                        promptCustomPetrolPrice(prefs.getFuelCityKey(), prefs.getFuelCityName(), false);
+                    } else {
+                        openSmartRefillDialog();
+                    }
+                })
+                .show();
+    }
+
+    private void promptCustomPetrolPrice(String cityKey, String cityName, boolean openRefillAfter) {
+        final EditText input = new EditText(this);
+        input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        input.setText(String.format(Locale.US, "%.2f", prefs.getPetrolPricePerLiter()));
+        new AlertDialog.Builder(this)
+                .setTitle("Custom Petrol Price (₹/L)")
+                .setView(input)
+                .setPositiveButton("Save", (d, w) -> {
+                    try {
+                        float p = Float.parseFloat(input.getText().toString().trim());
+                        if (p <= 0f) return;
+                        prefs.setFuelCity(cityKey, cityName);
+                        prefs.setPetrolPricePerLiter(p);
+                        prefs.setPetrolPriceAsOf("manual");
+                        refreshMaintenanceUi();
+                        if (openRefillAfter) showRefillAmountDialog(p, cityName, "custom");
+                    } catch (Exception e) {
+                        Toast.makeText(this, "Enter a valid price.", Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
     private void refreshMaintenanceUi() {
-        float fullRange = prefs.getTankCapacityLiters() * prefs.getAvgKmPerLiter();
-        int estRange = Math.max(0, Math.round(fullRange - prefs.getKmSinceRefill()));
+        float remL = prefs.getFuelRemainingLiters();
+        float capL = prefs.getTankCapacityLiters();
+        float kmpl = prefs.getAvgKmPerLiter();
+        int estRange = Math.max(0, Math.round(remL * kmpl));
         int chainLeft = Math.round(BikeMaintenanceTracker.DEFAULT_CHAIN_INTERVAL_KM - prefs.getKmSinceChainLube());
         int serviceLeft = Math.round(BikeMaintenanceTracker.DEFAULT_SERVICE_INTERVAL_KM - prefs.getKmSinceService());
 
         if (tvFuelRange != null) {
-            tvFuelRange.setText(String.format(Locale.US, "Est. fuel range: ~%d km (%.0f L @ %.0f km/L)",
-                    estRange, prefs.getTankCapacityLiters(), prefs.getAvgKmPerLiter()));
+            tvFuelRange.setText(String.format(Locale.US, "Est. fuel range: ~%d km (%.1f / %.1f L @ %.0f km/L)",
+                    estRange, remL, capL, kmpl));
             tvFuelRange.setTextColor(estRange < 60 ? COLOR_RED : COLOR_GREEN);
+        }
+        if (tvFuelPriceInfo != null) {
+            tvFuelPriceInfo.setText(String.format(Locale.US, "%s • Petrol ₹%.2f/L (%s)",
+                    prefs.getFuelCityName(), prefs.getPetrolPricePerLiter(), prefs.getPetrolPriceAsOf()));
         }
         if (tvChainRemaining != null) {
             tvChainRemaining.setText("Chain lube due in: " + chainLeft + " km");
@@ -1006,7 +1200,7 @@ public class MainActivity extends Activity implements TripperBridge.Listener, Di
 
     private String generateReportString() {
         StringBuilder sb = new StringBuilder();
-        sb.append("=== OpenTripper v0.7.1 Diagnostic report ===\n");
+        sb.append("=== OpenTripper v0.8.0 Diagnostic report ===\n");
         sb.append("Device: ").append(Build.MANUFACTURER).append(" ").append(Build.MODEL).append(" (API ").append(Build.VERSION.SDK_INT).append(")\n");
         sb.append("Date/time: ").append(new Date()).append("\n");
         sb.append("BLE status: ").append(bridge != null ? bridge.getState().name() : "N/A").append("\n");
